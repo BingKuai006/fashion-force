@@ -18,6 +18,26 @@ interface ImageResult {
 
 const BASE_URL = 'https://dashscope.aliyuncs.com';
 
+// 根据比例和分辨率计算目标尺寸
+function getTargetSize(resolution: string, aspectRatio: string): string {
+  let baseSize = 1024;
+  if (resolution.includes('720')) baseSize = 720;
+  else if (resolution.includes('1024')) baseSize = 1024;
+  else if (resolution.includes('2048')) baseSize = 1024; // 降级
+
+  // qwen-image-edit-plus 支持的安全尺寸
+  switch (aspectRatio) {
+    case '1:1':
+      return `${baseSize}*${baseSize}`;
+    case '16:9':
+      return '1024*768'; // 横图 4:3
+    case '9:16':
+      return '768*1024'; // 竖图 3:4
+    default:
+      return `${baseSize}*${baseSize}`;
+  }
+}
+
 // 从文件路径读取内容并转为 base64
 function readFileAsBase64(file: Express.Multer.File): string {
   if (file.buffer && file.buffer.length > 0) {
@@ -38,6 +58,9 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
     count: params.count
   });
 
+  const targetSize = getTargetSize(params.resolution || '1024*1024', params.aspectRatio || '1:1');
+  console.log('[ImageService] Target size:', targetSize);
+
   try {
     // 构建消息内容
     const messages = [
@@ -47,7 +70,7 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
           { image: `data:${params.clothingImage.mimetype};base64,${readFileAsBase64(params.clothingImage)}` },
           { image: `data:${params.sceneImage.mimetype};base64,${readFileAsBase64(params.sceneImage)}` },
           { image: `data:${params.modelImage.mimetype};base64,${readFileAsBase64(params.modelImage)}` },
-          { text: `${params.prompt} 请生成融合了这件服装、这个场景和模特形象的图片。` }
+          { text: `${params.prompt} 请生成融合了这件服装、这个场景和模特形象的图片。重要：输出图片必须严格按照 ${params.aspectRatio} 的宽高比例。` }
         ]
       }
     ];
@@ -60,7 +83,7 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
         input: { messages },
         parameters: {
           n: params.count,
-          size: params.resolution,
+          size: targetSize,
           watermark: false
         }
       },
