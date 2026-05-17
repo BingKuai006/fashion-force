@@ -1,0 +1,161 @@
+import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import { config } from '../config/index.js';
+import { ossService } from './ossService.js';
+
+interface MotionCloneParams {
+  modelImage: Express.Multer.File;      // 模特形象图
+  motionReference: Express.Multer.File; // 动作参考视频
+  prompt?: string;                       // 可选提示词
+}
+
+interface VideoResult {
+  videoUrl: string;
+}
+
+const BASE_URL = 'https://dashscope.aliyuncs.com';
+const POLL_INTERVAL = 10000;  // 10秒轮询间隔
+const MAX_POLL_ATTEMPTS = 120; // 最多轮询120次（约20分钟）
+
+// 从文件对象获取文件路径（如果是内存存储，先写入临时文件）
+function getFilePath(file: Express.Multer.File): string {
+  if (file.path) {
+    return file.path;
+  }
+  // memoryStorage: 将 buffer 写入临时文件
+  const tmpDir = os.tmpdir();
+  const tmpFile = path.join(tmpDir, `${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(file.originalname || '.tmp')}`);
+  fs.writeFileSync(tmpFile, file.buffer);
+  console.log('[VideoService] Created temp file:', tmpFile);
+  return tmpFile;
+}
+
+export async function generateVideo(params: MotionCloneParams): Promise<VideoResult> {
+  console.log('[VideoService] Starting video generation');
+
+  try {
+    console.log('[VideoService] Model image:', params.modelImage.originalname, params.modelImage.size);
+    console.log('[VideoService] Motion reference:', params.motionReference.originalname, params.motionReference.size);
+
+    // 步骤1: 上传本地文件到 OSS 获取临时 URL
+    console.log('[VideoService] Step 1: Uploading files to OSS...');
+
+    const modelImagePath = getFilePath(params.modelImage);
+    const videoReferencePath = getFilePath(params.motionReference);
+
+    // 并行上传两个文件
+    const [modelOssResult, videoOssResult] = await Promise.all([
+      ossService.uploadFileAndGetUrl(modelImagePath, 'wan2.2-animate-move'),
+      ossService.uploadFileAndGetUrl(videoReferencePath, 'wan2.2-animate-move')
+    ]);
+
+    console.log('[VideoService] modelImage ossUrl:', modelOssResult.ossUrl);
+    console.log('[VideoService] videoReference ossUrl:', videoOssResult.ossUrl);
+
+    // 步骤2: 提交视频生成任务（异步）
+    console.log('[VideoService] Step 2: Submitting video generation task...');
+    const submitResponse = await axios.post(
+      `${BASE_URL}/api/v1/services/aigc/image2video/video-synthesis`,
+      {
+        model: 'wan2.2-animate-move',
+        input: {
+          image_url: modelOssResult.ossUrl,
+          video_url: videoOssResult.ossUrl,
+          watermark: false
+        },
+        parameters: {
+          mode: 'wan-std'
+        }
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${config.dashscopeApiKey}`,
+          'Content-Type': 'application/json',
+          'X-DashScope-Async': 'enable',
+          'X-DashScope-OssResourceResolve': 'enable'  // 使用 oss:// URL 时必须添加
+        },
+        timeout: 30000
+      }
+    );
+
+    // 提取任务ID
+    const taskId = submitResponse.data?.output?.task_id;
+    if (!taskId) {
+      console.error('[VideoService] Submit response:', JSON.stringify(submitResponse.data));
+      throw { code: 'API_ERROR', message: '视频生成任务提交失败，未获取到task_id' };
+    }
+    console.log('[VideoService] Task submitted, taskId:', taskId);
+
+    // 步骤3: 轮询任务状态
+    console.log('[VideoService] Step 3: Polling task status...');
+    for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt++) {
+      await sleep(POLL_INTERVAL);
+
+      const statusResponse = await axios.get(
+        `${BASE_URL}/api/v1/tasks/${taskId}`,
+        {
+          headers: {
+            'Authorization': `Bearer ${config.dashscopeApiKey}`
+          },
+          timeout: 10000
+        }
+      );
+
+      const taskStatus = statusResponse.data?.output?.task_status;
+      console.log(`[VideoService] Poll attempt ${attempt + 1}, status:`, taskStatus);
+
+      if (taskStatus === 'SUCCEEDED') {
+        const results = statusResponse.data?.output?.results;
+        if (results && results.video_url) {
+          const videoUrl = results.video_url;
+          console.log('[VideoService] Video generation succeeded, url:', videoUrl);
+          return { videoUrl };
+        }
+        throw { code: 'API_ERROR', message: '视频生成成功但无视频URL' };
+      }
+
+      if (taskStatus === 'FAILED') {
+        const errorMsg = statusResponse.data?.output?.message || '视频生成失败';
+        throw { code: 'API_ERROR', message: errorMsg };
+      }
+
+      if (taskStatus === 'PENDING' || taskStatus === 'RUNNING') {
+        continue;
+      }
+    }
+
+    throw { code: 'API_TIMEOUT', message: '视频生成超时，请稍后再试' };
+
+  } catch (error: any) {
+    console.error('[VideoService] Error:', error.message || JSON.stringify(error));
+
+    if (error.code === 'ETIMEDOUT' || error.code === 'ECONNABORTED') {
+      throw { code: 'API_TIMEOUT', message: '百炼 API 超时' };
+    }
+
+    if (error.response?.status === 403) {
+      const msg = error.response?.data?.message || '';
+      if (msg.includes('synchronous calls')) {
+        throw { code: 'API_PERMISSION', message: '您的API Key不支持异步视频调用，请开通相应权限' };
+      }
+    }
+
+    if (error.response?.status === 429) {
+      throw { code: 'API_RATE_LIMIT', message: '百炼 API 限流，请稍后再试' };
+    }
+
+    if (error.code && error.message) {
+      throw error;
+    }
+
+    throw { code: 'INTERNAL_ERROR', message: '视频生成失败' };
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export const videoService = { generateVideo };
