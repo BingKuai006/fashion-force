@@ -1,5 +1,4 @@
 import { useState, useRef } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -7,7 +6,23 @@ import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { generateVideo } from "@/services/api"
 
-// 视频校验结果
+const subNavItems = [
+  { id: 'motion', label: '动作克隆', icon: '🎬' },
+  { id: 'face', label: '换脸视频', icon: '😊' },
+  { id: 'style', label: '风格迁移', icon: '🎨' },
+  { id: 'animate', label: '照片动起来', icon: '💃' },
+  { id: 'lip', label: '口型同步', icon: '👄' },
+  { id: 'bg', label: '背景替换', icon: '🏞️' },
+  { id: 'batch', label: '批量视频', icon: '📋' },
+]
+
+interface ImageValidation {
+  width: number
+  height: number
+  valid: boolean
+  error?: string
+}
+
 interface VideoValidation {
   width: number
   height: number
@@ -16,18 +31,8 @@ interface VideoValidation {
   error?: string
 }
 
-// 图片校验结果
-interface ImageValidation {
-  width: number
-  height: number
-  valid: boolean
-  error?: string
-}
-
-// 校验图片格式、分辨率、文件大小
 function validateImage(file: File): Promise<ImageValidation> {
   return new Promise((resolve) => {
-    // 检查文件格式
     const allowedTypes = ['image/jpeg', 'image/png', 'image/bmp', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
       resolve({
@@ -38,7 +43,6 @@ function validateImage(file: File): Promise<ImageValidation> {
       return
     }
 
-    // 检查文件大小 (5MB)
     if (file.size > 5 * 1024 * 1024) {
       resolve({
         width: 0, height: 0,
@@ -48,30 +52,27 @@ function validateImage(file: File): Promise<ImageValidation> {
       return
     }
 
-    // 读取图片元数据检查分辨率
     const img = new Image()
     img.onload = () => {
       URL.revokeObjectURL(img.src)
       const width = img.width
       const height = img.height
 
-      // 检查分辨率范围 [200, 4096]
       if (width < 200 || width > 4096 || height < 200 || height > 4096) {
         resolve({
           width, height,
           valid: false,
-          error: `图片分辨率需在 200x200 到 4096x4096 之间，当前为 ${width}x${height}`
+          error: `图片分辨率需在 200x200 到 4096x4096 之间`
         })
         return
       }
 
-      // 检查宽高比 [1:3, 3:1]
       const ratio = width / height
       if (ratio < 1/3 || ratio > 3) {
         resolve({
           width, height,
           valid: false,
-          error: `宽高比需在 1:3 到 3:1 之间，当前为 ${ratio.toFixed(2)}`
+          error: `宽高比需在 1:3 到 3:1 之间`
         })
         return
       }
@@ -84,7 +85,7 @@ function validateImage(file: File): Promise<ImageValidation> {
       resolve({
         width: 0, height: 0,
         valid: false,
-        error: '无法读取图片文件，请确认是有效的图片格式'
+        error: '无法读取图片文件'
       })
     }
 
@@ -92,10 +93,8 @@ function validateImage(file: File): Promise<ImageValidation> {
   })
 }
 
-// 校验视频格式、分辨率、时长、文件大小
 function validateVideo(file: File): Promise<VideoValidation> {
   return new Promise((resolve) => {
-    // 检查文件格式
     const allowedTypes = ['video/mp4', 'video/quicktime', 'video/x-msvideo']
     if (!allowedTypes.includes(file.type)) {
       resolve({
@@ -106,7 +105,6 @@ function validateVideo(file: File): Promise<VideoValidation> {
       return
     }
 
-    // 检查文件大小 (200MB)
     if (file.size > 200 * 1024 * 1024) {
       resolve({
         width: 0, height: 0, duration: 0,
@@ -116,7 +114,6 @@ function validateVideo(file: File): Promise<VideoValidation> {
       return
     }
 
-    // 读取视频元数据检查分辨率和时长
     const video = document.createElement('video')
     video.preload = 'metadata'
 
@@ -126,33 +123,30 @@ function validateVideo(file: File): Promise<VideoValidation> {
       const height = video.videoHeight
       const duration = video.duration
 
-      // 检查分辨率范围 [200, 2048]
       if (width < 200 || width > 2048 || height < 200 || height > 2048) {
         resolve({
           width, height, duration,
           valid: false,
-          error: `分辨率需在 200x200 到 2048x2048 之间，当前为 ${width}x${height}`
+          error: `分辨率需在 200x200 到 2048x2048 之间`
         })
         return
       }
 
-      // 检查宽高比 [1:3, 3:1]
       const ratio = width / height
       if (ratio < 1/3 || ratio > 3) {
         resolve({
           width, height, duration,
           valid: false,
-          error: `宽高比需在 1:3 到 3:1 之间，当前为 ${ratio.toFixed(2)}`
+          error: `宽高比需在 1:3 到 3:1 之间`
         })
         return
       }
 
-      // 检查时长 [2, 30] 秒
       if (duration < 2) {
         resolve({
           width, height, duration,
           valid: false,
-          error: `视频时长需至少 2 秒，当前为 ${duration.toFixed(1)} 秒`
+          error: `视频时长需至少 2 秒`
         })
         return
       }
@@ -161,7 +155,7 @@ function validateVideo(file: File): Promise<VideoValidation> {
         resolve({
           width, height, duration,
           valid: false,
-          error: `视频时长不能超过 30 秒，当前为 ${duration.toFixed(1)} 秒`
+          error: `视频时长不能超过 30 秒`
         })
         return
       }
@@ -174,7 +168,7 @@ function validateVideo(file: File): Promise<VideoValidation> {
       resolve({
         width: 0, height: 0, duration: 0,
         valid: false,
-        error: '无法读取视频文件，请确认是有效的 MP4、AVI 或 MOV 格式'
+        error: '无法读取视频文件'
       })
     }
 
@@ -194,6 +188,7 @@ export default function VideoPage() {
   const [progress, setProgress] = useState(0)
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [activeSubNav, setActiveSubNav] = useState('motion')
 
   const modelRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
@@ -202,7 +197,6 @@ export default function VideoPage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    // 校验图片
     const validation = await validateImage(file)
     if (!validation.valid) {
       setError(validation.error || '图片校验失败')
@@ -219,7 +213,6 @@ export default function VideoPage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    // 校验视频
     const validation = await validateVideo(file)
     if (!validation.valid) {
       setError(validation.error || '视频校验失败')
@@ -243,7 +236,6 @@ export default function VideoPage() {
     if (!file) return
 
     if (type === 'image') {
-      // 图片拖拽
       const validation = await validateImage(file)
       if (!validation.valid) {
         setError(validation.error || '图片校验失败')
@@ -254,7 +246,6 @@ export default function VideoPage() {
       setModelFile(file)
       setModelMeta({ width: validation.width, height: validation.height })
     } else {
-      // 视频拖拽
       const validation = await validateVideo(file)
       if (!validation.valid) {
         setError(validation.error || '视频校验失败')
@@ -330,9 +321,9 @@ export default function VideoPage() {
     type: 'image' | 'video'
   }) => (
     <div>
-      <Label>{label}</Label>
+      <Label className="text-sm font-medium text-gray-700">{label}</Label>
       <div
-        className="border-2 border-dashed border-gray-300 rounded-lg p-6 mt-2 text-center cursor-pointer hover:border-gray-400 transition-colors"
+        className="border-2 border-dashed border-gray-200 rounded-xl p-6 mt-2 text-center cursor-pointer hover:border-gray-300 hover:bg-gray-50 transition-all duration-200"
         onClick={() => inputRef.current?.click()}
         onDrop={onDrop}
         onDragOver={onDragOver}
@@ -340,25 +331,28 @@ export default function VideoPage() {
         {preview ? (
           type === 'video' ? (
             <div>
-              <video src={preview} className="max-h-32 mx-auto rounded object-contain" />
+              <video src={preview} className="max-h-32 mx-auto rounded-lg object-contain" />
               {meta && 'duration' in meta && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {(meta as any).width}x{(meta as any).height} | {(meta as any).duration}
+                <p className="text-xs text-gray-500 mt-2">
+                  {(meta as any).width} × {(meta as any).height} | {(meta as any).duration}
                 </p>
               )}
             </div>
           ) : (
             <div>
-              <img src={preview} alt={label} className="max-h-32 mx-auto rounded object-contain" />
+              <img src={preview} alt={label} className="max-h-32 mx-auto rounded-lg object-contain" />
               {meta && !('duration' in meta) && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {(meta as any).width}x{(meta as any).height}
+                <p className="text-xs text-gray-500 mt-2">
+                  {(meta as any).width} × {(meta as any).height}
                 </p>
               )}
             </div>
           )
         ) : (
-          <span className="text-gray-500 text-sm">{hint}</span>
+          <div className="text-gray-400 text-sm">
+            <div className="text-2xl mb-2">{type === 'image' ? '🖼️' : '🎥'}</div>
+            <p>{hint}</p>
+          </div>
         )}
       </div>
       <input
@@ -366,22 +360,43 @@ export default function VideoPage() {
         type="file"
         className="hidden"
         onChange={onChange}
-        accept={type === 'image' ? 'image/jpeg,image/png' : 'video/mp4,video/quicktime,video/x-msvideo'}
+        accept={type === 'image' ? 'image/jpeg,image/png,image/bmp,image/webp' : 'video/mp4,video/quicktime,video/x-msvideo'}
       />
     </div>
   )
 
   return (
-    <div className="max-w-4xl mx-auto p-8">
-      <h1 className="text-3xl font-bold mb-8">制作视频 - 克隆动作功能</h1>
+    <div className="h-[calc(100vh-64px)] flex bg-[#fafafa]">
+      {/* 左侧功能导航栏 */}
+      <div className="w-20 bg-white border-r border-gray-100 flex flex-col py-5 flex-shrink-0">
+        {subNavItems.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setActiveSubNav(item.id)}
+            className={`flex flex-col items-center py-4 px-2 text-xs transition-all duration-200 ${
+              activeSubNav === item.id
+                ? 'bg-[#f8f5ff] text-[#863bff] border-r-3 border-[#863bff] font-medium'
+                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
+            }`}
+          >
+            <span className="text-2xl mb-1.5">{item.icon}</span>
+            <span className="leading-tight">{item.label}</span>
+          </button>
+        ))}
+      </div>
 
-      <div className="grid grid-cols-2 gap-8">
-        {/* 左侧：输入表单 */}
-        <Card>
-          <CardHeader>
-            <CardTitle>上传素材</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
+      {/* 主内容区域 - 左右两大模块 */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* 左侧：表单上传区域 */}
+        <div className="w-96 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
+          <div className="px-6 py-5 border-b border-gray-50 flex-shrink-0">
+            <h1 className="text-xl font-semibold text-gray-800">制作视频</h1>
+            <p className="text-sm text-gray-500 mt-1">
+              {subNavItems.find(i => i.id === activeSubNav)?.label}
+            </p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 min-h-0">
             <UploadZone
               label="模特图 *"
               preview={modelPreview}
@@ -407,57 +422,82 @@ export default function VideoPage() {
             />
 
             <div>
-              <Label>提示词（选填）</Label>
+              <Label className="text-sm font-medium text-gray-700">提示词（选填）</Label>
               <Input
                 placeholder="补充描述，最多500字符"
-                className="mt-2"
+                className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 maxLength={500}
               />
             </div>
+          </div>
 
+          {/* 底部生成按钮 */}
+          <div className="p-6 border-t border-gray-50 flex-shrink-0">
             {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
+              <Alert className="mb-4 py-3 rounded-xl bg-red-50 border-red-100 text-red-700">
+                <AlertDescription className="text-sm">{error}</AlertDescription>
               </Alert>
             )}
-
+            {isGenerating && <Progress value={progress} className="mb-4 h-1.5 rounded-full bg-gray-100" />}
             <Button
-              className="w-full"
+              className="w-full h-12 text-base font-medium rounded-xl bg-[#863bff] hover:bg-[#7a35e6] transition-all duration-200 shadow-sm hover:shadow-md"
               disabled={isGenerating || !modelFile || !videoFile}
               onClick={handleSubmit}
             >
               {isGenerating ? `生成中... ${Math.round(progress)}%` : '开始生成'}
             </Button>
+          </div>
+        </div>
 
-            {isGenerating && <Progress value={progress} className="mt-4" />}
-          </CardContent>
-        </Card>
+        {/* 右侧：生成结果预览区域 */}
+        <div className="flex-1 bg-[#fafafa] p-8 overflow-hidden h-full">
+          <div className="h-full flex flex-col">
+            <h2 className="text-xl font-semibold text-gray-800 mb-6">生成结果</h2>
 
-        {/* 右侧：结果展示 */}
-        <Card>
-          <CardHeader>
-            <CardTitle>生成结果</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {!result && !isGenerating && (
-              <div className="text-center text-gray-400 py-12">
-                等待生成...
-              </div>
-            )}
-            {result && (
-              <div className="space-y-4">
-                <video
-                  src={result}
-                  controls
-                  className="w-full rounded-lg"
-                />
-                <Button className="w-full">下载视频</Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            <div className="flex-1 flex items-start justify-center">
+              {!result && !isGenerating && (
+                <div className="text-center text-gray-400 py-32">
+                  <div className="text-6xl mb-4 opacity-50">🎥</div>
+                  <p className="text-base">上传素材后即可生成视频</p>
+                </div>
+              )}
+
+              {result && (
+                <div className="flex flex-col items-center w-full max-w-lg">
+                  <div className="bg-white rounded-2xl shadow-sm p-5 w-full">
+                    <video
+                      src={result}
+                      controls
+                      className="w-full rounded-xl"
+                    />
+                  </div>
+                  <div className="flex gap-4 mt-6">
+                    <Button
+                      className="px-8 h-11 rounded-xl bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition-all duration-200"
+                      onClick={() => {
+                        const link = document.createElement('a')
+                        link.href = result
+                        link.download = `生成结果_${Date.now()}.mp4`
+                        link.click()
+                      }}
+                    >
+                      下载视频
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {isGenerating && (
+                <div className="text-center py-32">
+                  <div className="animate-spin text-6xl mb-4 text-[#863bff]">⏳</div>
+                  <p className="text-gray-500 text-base">正在生成中，请稍候... {Math.round(progress)}%</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   )
