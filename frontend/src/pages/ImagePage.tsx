@@ -41,11 +41,29 @@ export default function ImagePage() {
   const [error, setError] = useState<string | null>(null)
   const [prompt, setPrompt] = useState("")
   const [resolution, setResolution] = useState("1024*1024")
-  const [aspectRatio, setAspectRatio] = useState("16:9")
+  const [aspectRatio, setAspectRatio] = useState("3:4")
   const [count, setCount] = useState(1)
   const [activeSubNav, setActiveSubNav] = useState('clothing')
   const [previewImage, setPreviewImage] = useState<string | null>(null)
+  const [previewScale, setPreviewScale] = useState(1)
+  const [isDragging, setIsDragging] = useState(false)
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+  const [imageOffset, setImageOffset] = useState({ x: 0, y: 0 })
   const [resultsInfo, setResultsInfo] = useState<(ImageInfo | null)[]>([])
+
+  // 将宽高转换为标准比例格式
+  const formatAspectRatio = (width: number, height: number): string => {
+    const ratio = width / height
+    const tolerance = 0.1
+
+    if (Math.abs(ratio - 1) < tolerance) return '1:1 (正方形)'
+    if (Math.abs(ratio - 4 / 3) < tolerance) return '4:3 (横图)'
+    if (Math.abs(ratio - 3 / 4) < tolerance) return '3:4 (竖图)'
+    if (Math.abs(ratio - 16 / 9) < tolerance) return '16:9 (横图)'
+    if (Math.abs(ratio - 9 / 16) < tolerance) return '9:16 (竖图)'
+
+    return width > height ? `${ratio.toFixed(2)} (横图)` : `${ratio.toFixed(2)} (竖图)`
+  }
 
   const validateResultImage = (url: string): Promise<{ valid: boolean; error?: string; info?: ImageInfo }> => {
     return new Promise((resolve) => {
@@ -274,7 +292,7 @@ export default function ImagePage() {
             <p>尺寸: {imageInfo.width} x {imageInfo.height} px</p>
             <p>大小: {formatFileSize(imageInfo.size)}</p>
             <p>格式: {imageInfo.type === 'image/jpeg' ? 'JPG' : 'PNG'}</p>
-            <p>比例: {(imageInfo.width / imageInfo.height).toFixed(2)} ({imageInfo.width > imageInfo.height ? '横图' : imageInfo.width < imageInfo.height ? '竖图' : '正方形'})</p>
+            <p>比例: {formatAspectRatio(imageInfo.width, imageInfo.height)}</p>
           </div>
         )}
         <input
@@ -359,8 +377,9 @@ export default function ImagePage() {
               <Label className="text-sm font-medium">清晰度</Label>
               <Select className="mt-2 h-10" value={resolution} onChange={(e) => setResolution(e.target.value)}>
                 <option value="720*720">720p (720×720)</option>
-                <option value="1024*1024">1080p (1024×1024)</option>
+                <option value="1024*1024">1K (1024×1024)</option>
                 <option value="2048*2048">2K (2048×2048)</option>
+                <option value="4096*4096">4K (4096×4096)</option>
               </Select>
             </div>
 
@@ -368,6 +387,8 @@ export default function ImagePage() {
               <Label className="text-sm font-medium">尺寸比例</Label>
               <Select className="mt-2 h-10" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
                 <option value="1:1">1:1 (方形)</option>
+                <option value="4:3">4:3 (横图)</option>
+                <option value="3:4">3:4 (竖图)</option>
                 <option value="16:9">16:9 (宽屏)</option>
                 <option value="9:16">9:16 (竖屏)</option>
               </Select>
@@ -402,53 +423,129 @@ export default function ImagePage() {
         </div>
 
         {/* 右侧：生成结果预览区域 */}
-        <div className="flex-1 bg-gray-50 p-6 overflow-hidden h-full">
-          {previewImage ? (
-            <div className="h-full flex flex-col">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-bold">查看大图</h2>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setPreviewImage(null)}
-                >
-                  返回结果
-                </Button>
-              </div>
-              <div className="flex-1 flex flex-col items-center justify-center overflow-hidden">
+        <div className="flex-1 bg-gray-50 p-6 overflow-hidden h-full relative">
+          {/* 全屏图片预览模态框 */}
+          {previewImage && (
+            <div
+              className="fixed inset-0 bg-black bg-opacity-80 z-50 flex flex-col items-center justify-center"
+              onClick={() => {
+                setPreviewImage(null)
+                setPreviewScale(1)
+                setImageOffset({ x: 0, y: 0 })
+              }}
+            >
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setPreviewImage(null)
+                  setPreviewScale(1)
+                  setImageOffset({ x: 0, y: 0 })
+                }}
+                className="absolute top-6 right-6 w-10 h-10 bg-gray-800 hover:bg-gray-700 rounded-full flex items-center justify-center text-white text-2xl transition-colors z-[60]"
+              >
+                ×
+              </button>
+              <div
+                className="mb-auto cursor-grab active:cursor-grabbing"
+                onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => {
+                  e.stopPropagation()
+                  setIsDragging(true)
+                  setDragStart({ x: e.clientX - imageOffset.x, y: e.clientY - imageOffset.y })
+                }}
+                onMouseMove={(e) => {
+                  if (isDragging) {
+                    e.stopPropagation()
+                    setImageOffset({
+                      x: e.clientX - dragStart.x,
+                      y: e.clientY - dragStart.y
+                    })
+                  }
+                }}
+                onMouseUp={(e) => {
+                  e.stopPropagation()
+                  setIsDragging(false)
+                }}
+                onMouseLeave={(e) => {
+                  e.stopPropagation()
+                  setIsDragging(false)
+                }}
+                onWheel={(e) => {
+                  e.stopPropagation()
+                  e.preventDefault()
+                  const delta = e.deltaY > 0 ? -0.1 : 0.1
+                  setPreviewScale(s => Math.max(0.25, Math.min(3, s + delta)))
+                }}
+              >
                 <img
                   src={previewImage}
                   alt="放大查看"
-                  className="max-w-full max-h-[calc(100%-60px)] object-contain rounded-lg shadow-lg"
+                  className="max-w-[90vw] max-h-[75vh] object-contain bg-white transition-transform duration-200 mt-20 select-none"
+                  style={{
+                    transform: `scale(${previewScale}) translate(${imageOffset.x / previewScale}px, ${imageOffset.y / previewScale}px)`,
+                    transition: isDragging ? 'none' : 'transform 0.2s'
+                  }}
+                  draggable={false}
                 />
-                {(() => {
-                  const index = results.indexOf(previewImage)
-                  const info = index >= 0 ? resultsInfo[index] : null
-                  if (info) {
-                    return (
-                      <div className="mt-4 text-sm text-gray-500 text-center space-y-1">
-                        <p>尺寸: {info.width} x {info.height} px</p>
-                        <p>比例: {(info.width / info.height).toFixed(2)} ({info.width > info.height ? '横图' : info.width < info.height ? '竖图' : '正方形'})</p>
-                      </div>
-                    )
-                  }
-                  return null
-                })()}
               </div>
-              <div className="flex justify-center mt-4">
-                <Button
+              {/* 缩放比例提示 */}
+              {previewScale !== 1 && (
+                <div className="mb-2 text-sm text-gray-400 z-[60]">
+                  {Math.round(previewScale * 100)}%
+                </div>
+              )}
+              <div className="flex gap-2 mb-8 bg-gray-800 rounded-full px-4 py-2 z-[60]" onClick={(e) => e.stopPropagation()}>
+                {/* 下一张（多图时显示） */}
+                {results.length > 1 && (
+                  <button
+                    onClick={() => {
+                      const currentIndex = results.indexOf(previewImage)
+                      const nextIndex = (currentIndex + 1) % results.length
+                      setPreviewImage(results[nextIndex])
+                      setPreviewScale(1)
+                      setImageOffset({ x: 0, y: 0 })
+                    }}
+                    className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors"
+                    title="下一张"
+                  >
+                    ⇝
+                  </button>
+                )}
+                {/* 缩小 */}
+                <button
+                  onClick={() => setPreviewScale(s => Math.max(0.25, s - 0.25))}
+                  className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl font-bold"
+                  title="缩小"
+                >
+                  −
+                </button>
+                {/* 放大 */}
+                <button
+                  onClick={() => setPreviewScale(s => Math.min(3, s + 0.25))}
+                  className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl font-bold"
+                  title="放大"
+                >
+                  +
+                </button>
+                {/* 下载 */}
+                <button
                   onClick={() => {
                     const link = document.createElement('a')
                     link.href = previewImage
-                    link.download = `生成结果_${Date.now()}.png`
+                    const index = results.indexOf(previewImage)
+                    link.download = `生成结果_${index >= 0 ? index + 1 : ''}_${Date.now()}.png`
                     link.click()
                   }}
+                  className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl"
+                  title="下载"
                 >
-                  下载图片
-                </Button>
+                  ⬇
+                </button>
               </div>
             </div>
-          ) : (
+          )}
+
+          {!previewImage && (
             <div className="h-full flex flex-col">
               <h2 className="text-lg font-bold mb-4">生成结果</h2>
 
@@ -462,22 +559,19 @@ export default function ImagePage() {
 
                 {results.length === 1 && (
                   <div className="flex flex-col items-center">
-                    <div className="bg-white rounded-xl shadow-lg p-4 max-w-md">
-                      <img src={results[0]} alt="生成结果" className="w-full rounded-lg" />
+                    <div
+                      className="bg-white rounded-xl shadow-lg p-4 max-w-md cursor-zoom-in hover:shadow-xl transition-shadow"
+                      onClick={() => setPreviewImage(results[0])}
+                    >
+                      <img src={results[0]} alt="生成结果" className="w-full rounded-lg pointer-events-none" />
                     </div>
                     {resultsInfo[0] && (
                       <div className="mt-3 text-xs text-gray-500 text-center space-y-1">
                         <p>尺寸: {resultsInfo[0].width} x {resultsInfo[0].height} px</p>
-                        <p>比例: {(resultsInfo[0].width / resultsInfo[0].height).toFixed(2)} ({resultsInfo[0].width > resultsInfo[0].height ? '横图' : resultsInfo[0].width < resultsInfo[0].height ? '竖图' : '正方形'})</p>
+                        <p>比例: {formatAspectRatio(resultsInfo[0].width, resultsInfo[0].height)}</p>
                       </div>
                     )}
-                    <div className="flex gap-3 mt-4">
-                      <Button
-                        className="px-6"
-                        onClick={() => setPreviewImage(results[0])}
-                      >
-                        放大查看
-                      </Button>
+                    <div className="mt-4">
                       <Button
                         className="px-6"
                         onClick={() => {
@@ -497,23 +591,21 @@ export default function ImagePage() {
                   <div className="flex flex-wrap gap-4 justify-center w-full">
                     {results.map((url, i) => (
                       <div key={i} className="bg-white rounded-xl shadow-lg p-3 w-64">
-                        <img src={url} alt={`结果 ${i + 1}`} className="w-full rounded-lg" />
+                        <div
+                          className="cursor-zoom-in hover:opacity-90 transition-opacity"
+                          onClick={() => setPreviewImage(url)}
+                        >
+                          <img src={url} alt={`结果 ${i + 1}`} className="w-full rounded-lg pointer-events-none" />
+                        </div>
                         {resultsInfo[i] && (
                           <div className="mt-2 text-xs text-gray-500 text-center space-y-1">
                             <p>尺寸: {resultsInfo[i]!.width} x {resultsInfo[i]!.height} px</p>
-                            <p>比例: {(resultsInfo[i]!.width / resultsInfo[i]!.height).toFixed(2)}</p>
+                            <p>比例: {formatAspectRatio(resultsInfo[i]!.width, resultsInfo[i]!.height)}</p>
                           </div>
                         )}
-                        <div className="flex gap-2 mt-2">
+                        <div className="mt-2">
                           <Button
-                            className="flex-1 text-sm"
-                            size="sm"
-                            onClick={() => setPreviewImage(url)}
-                          >
-                            放大查看
-                          </Button>
-                          <Button
-                            className="flex-1 text-sm"
+                            className="w-full text-sm"
                             size="sm"
                             onClick={() => {
                               const link = document.createElement('a')
