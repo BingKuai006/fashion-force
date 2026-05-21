@@ -1,12 +1,11 @@
 import { useState, useRef } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { generateImage } from "@/services/api"
+import { generateImage, downloadImage } from "@/services/api"
 
 const subNavItems = [
   { id: 'clothing', label: '模特换衣', icon: '👕' },
@@ -472,7 +471,6 @@ export default function ImagePage() {
                 }}
                 onWheel={(e) => {
                   e.stopPropagation()
-                  e.preventDefault()
                   const delta = e.deltaY > 0 ? -0.1 : 0.1
                   setPreviewScale(s => Math.max(0.25, Math.min(3, s + delta)))
                 }}
@@ -530,11 +528,8 @@ export default function ImagePage() {
                 {/* 下载 */}
                 <button
                   onClick={() => {
-                    const link = document.createElement('a')
-                    link.href = previewImage
                     const index = results.indexOf(previewImage)
-                    link.download = `生成结果_${index >= 0 ? index + 1 : ''}_${Date.now()}.png`
-                    link.click()
+                    downloadImage(previewImage, `生成结果_${index >= 0 ? index + 1 : ''}_${Date.now()}.png`)
                   }}
                   className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl"
                   title="下载"
@@ -574,12 +569,7 @@ export default function ImagePage() {
                     <div className="mt-4">
                       <Button
                         className="px-6"
-                        onClick={() => {
-                          const link = document.createElement('a')
-                          link.href = results[0]
-                          link.download = `生成结果_${Date.now()}.png`
-                          link.click()
-                        }}
+                        onClick={() => downloadImage(results[0], `生成结果_${Date.now()}.png`)}
                       >
                         下载图片
                       </Button>
@@ -607,12 +597,7 @@ export default function ImagePage() {
                           <Button
                             className="w-full text-sm"
                             size="sm"
-                            onClick={() => {
-                              const link = document.createElement('a')
-                              link.href = url
-                              link.download = `生成结果_${i + 1}_${Date.now()}.png`
-                              link.click()
-                            }}
+                            onClick={() => downloadImage(url, `生成结果_${i + 1}_${Date.now()}.png`)}
                           >
                             下载
                           </Button>

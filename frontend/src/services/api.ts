@@ -2,6 +2,35 @@ import axios from 'axios'
 
 const API_BASE = '/api'
 
+// 图片下载（通过后端代理）
+export async function downloadImage(url: string, filename?: string) {
+  try {
+    const params = new URLSearchParams({ url })
+    if (filename) params.append('filename', filename)
+
+    const response = await fetch(`${API_BASE}/download?${params.toString()}`)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+
+    const blob = await response.blob()
+    const blobUrl = URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = (filename ? decodeURIComponent(filename) : `生成结果_${Date.now()}.png`)
+
+    // 直接添加到 DOM 并触发点击
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+
+    // 清理
+    URL.revokeObjectURL(blobUrl)
+  } catch (error) {
+    console.error('[download] 失败:', error)
+    window.open(`${API_BASE}/download?${new URLSearchParams({ url })}`, '_blank')
+  }
+}
+
 // 图片生成 - 换衣
 export async function generateImage(params: {
   clothingImage: File

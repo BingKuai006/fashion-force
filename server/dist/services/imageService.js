@@ -1,70 +1,72 @@
-import axios from 'axios';
 import fs from 'fs';
 import { config } from '../config/index.js';
-const BASE_URL = 'https://dashscope.aliyuncs.com';
-// 从文件路径读取内容并转为 base64
-function readFileAsBase64(file) {
-    if (file.buffer && file.buffer.length > 0) {
-        // memoryStorage 的情况
-        return file.buffer.toString('base64');
-    }
-    // diskStorage 的情况，从路径读取
-    const fileBuffer = fs.readFileSync(file.path);
-    return fileBuffer.toString('base64');
+import { getProvider } from '../providers/factory.js';
+import { buildClothingSwapPrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js';
+// ========== 工具函数 ==========
+/**
+ * 计算目标尺寸：宽度、高度
+ */
+function getTargetDimensions(resolution, aspectRatio) {
+    let baseSize = 1024;
+    if (resolution.includes('720'))
+        baseSize = 720;
+    const aspectMap = {
+        '1:1': { width: baseSize, height: baseSize },
+        '4:3': { width: baseSize, height: Math.round(baseSize * 3 / 4) },
+        '3:4': { width: Math.round(baseSize * 3 / 4), height: baseSize },
+        '16:9': { width: baseSize, height: Math.round(baseSize * 9 / 16) },
+        '9:16': { width: Math.round(baseSize * 9 / 16), height: baseSize },
+    };
+    return aspectMap[aspectRatio] || { width: baseSize, height: baseSize };
 }
+/**
+ * 读取文件并转 base64 data URL
+ */
+function fileToBase64(file) {
+    if (file.buffer && file.buffer.length > 0) {
+        return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+    }
+    const fileBuffer = fs.readFileSync(file.path);
+    return `data:${file.mimetype};base64,${fileBuffer.toString('base64')}`;
+}
+// ========== 主函数 ==========
 export async function generateImage(params) {
-    console.log('[ImageService] Starting image generation');
-    console.log('[ImageService] Params:', {
-        prompt: params.prompt,
-        resolution: params.resolution,
+    console.log('=========================================');
+    console.log(`📸 开始生成图片`);
+    console.log(`📍 Provider: ${config.image.provider}`);
+    console.log(`📍 Model: ${config.image.model}`);
+    console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`);
+    console.log(`📍 数量: ${params.count}`);
+    console.log('=========================================');
+    // 1. 获取 Provider 实例（自动读取配置）
+    const provider = getProvider(config.image.provider);
+    // 2. 计算目标尺寸
+    const { width, height } = getTargetDimensions(params.resolution, params.aspectRatio);
+    // 3. 构建提示词
+    const prompt = buildClothingSwapPrompt({
+        userPrompt: params.prompt,
         aspectRatio: params.aspectRatio,
-        count: params.count
+        resolution: params.resolution
     });
-    try {
-        // 构建消息内容
-        const messages = [
-            {
-                role: 'user',
-                content: [
-                    { image: `data:${params.clothingImage.mimetype};base64,${readFileAsBase64(params.clothingImage)}` },
-                    { image: `data:${params.sceneImage.mimetype};base64,${readFileAsBase64(params.sceneImage)}` },
-                    { image: `data:${params.modelImage.mimetype};base64,${readFileAsBase64(params.modelImage)}` },
-                    { text: `${params.prompt} 请生成融合了这件服装、这个场景和模特形象的图片。` }
-                ]
-            }
-        ];
-        // 调用百炼 API
-        const response = await axios.post(`${BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`, {
-            model: 'qwen-image-edit-plus',
-            input: { messages },
-            parameters: {
-                n: params.count,
-                size: params.resolution,
-                watermark: false
-            }
-        }, {
-            headers: {
-                'Authorization': `Bearer ${config.dashscopeApiKey}`,
-                'Content-Type': 'application/json'
-            },
-            timeout: 60000
-        });
-        // 提取图片 URL
-        const images = response.data?.output?.choices?.[0]?.message?.content
-            ?.filter((c) => c.image)
-            ?.map((c) => c.image) || [];
-        console.log('[ImageService] Generated images count:', images.length);
-        return { images };
-    }
-    catch (error) {
-        console.error('[ImageService] Error:', error.message);
-        if (error.code === 'ETIMEDOUT' || error.code === 'ECONNABORTED') {
-            throw { code: 'API_TIMEOUT', message: '百炼 API 超时' };
-        }
-        if (error.response?.status === 429) {
-            throw { code: 'API_RATE_LIMIT', message: '百炼 API 限流，请稍后再试' };
-        }
-        throw { code: 'INTERNAL_ERROR', message: '图片生成失败' };
-    }
+    // 4. 图片转 base64
+    const images = {
+        clothing: fileToBase64(params.clothingImage),
+        scene: fileToBase64(params.sceneImage),
+        model: fileToBase64(params.modelImage)
+    };
+    // 5. 调用 Provider 生成图片（顺序：模特、衣服、场景）
+    console.log(`🚀 调用 ${provider.name}.generateImage()...`);
+    const result = await provider.generateImage({
+        model: config.image.model,
+        prompt,
+        negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+        width,
+        height,
+        count: params.count,
+        images,
+        imageOrder: ['model', 'clothing', 'scene']
+    });
+    console.log(`✅ 生成成功，共 ${result.length} 张图片`);
+    return { images: result };
 }
 export const imageService = { generateImage };

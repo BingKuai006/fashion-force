@@ -46,11 +46,12 @@ export async function generateSellingPoints(params) {
                 {
                     role: 'system',
                     content: `你是一位资深电商文案专家。请根据产品图片和产品信息，为其生成适合电商平台销售的卖点文案。
-要求：
-1. 生成3-5个核心卖点
-2. 每个卖点简洁有力，不超过50字
-3. 突出产品优势，激发购买欲望
-4. 语言专业但亲切，适合目标受众`
+                    要求：
+                    1. 生成3-5个核心卖点
+                    2. 每个卖点简洁有力，不超过50字
+                    3. 突出产品优势，激发购买欲望
+                    4. 语言专业但亲切，适合目标受众
+                    5. 不需要开场白和结束语`
                 },
                 {
                     role: 'user',
@@ -62,8 +63,8 @@ export async function generateSellingPoints(params) {
                         {
                             type: 'text',
                             text: `产品信息：${params.productInfo}
-${params.targetAudience ? `目标受众：${params.targetAudience}` : ''}
-${params.style ? `文案风格：${params.style}` : ''}`
+                              ${params.targetAudience ? `目标受众：${params.targetAudience}` : ''}
+                              ${params.style ? `文案风格：${params.style}` : ''}`
                         }
                     ]
                 }
