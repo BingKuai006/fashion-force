@@ -2,6 +2,20 @@ import axios from 'axios'
 
 const API_BASE = '/api'
 
+export interface ModelCard {
+  id: string
+  name: string
+  tags: string[]
+  imageUrl: string
+}
+
+export async function getModels(): Promise<ModelCard[]> {
+  const response = await axios.get<{ models: ModelCard[] }>(`${API_BASE}/models`, {
+    timeout: 10000,
+  })
+  return response.data.models
+}
+
 // 图片下载（通过后端代理）
 export async function downloadImage(url: string, filename?: string) {
   try {

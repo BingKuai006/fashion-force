@@ -5,8 +5,10 @@ import { Select } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Trash2, Upload } from "lucide-react"
-import { generateImage, downloadImage } from "@/services/api"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Card } from "@/components/ui/card"
+import { X, Trash2, Upload, Users } from "lucide-react"
+import { generateImage, downloadImage, getModels, type ModelCard } from "@/services/api"
 
 const subNavItems = [
   { id: 'clothing', label: '模特换衣', icon: '👕' },
@@ -51,6 +53,19 @@ export default function ImagePage() {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [imageOffset, setImageOffset] = useState({ x: 0, y: 0 })
   const [resultsInfo, setResultsInfo] = useState<(ImageInfo | null)[]>([])
+  const [isModelLibraryOpen, setIsModelLibraryOpen] = useState(false)
+  const [modelLibrary, setModelLibrary] = useState<ModelCard[]>([])
+  const [modelLibraryLoading, setModelLibraryLoading] = useState(false)
+  const [modelLibraryError, setModelLibraryError] = useState<string | null>(null)
+  const [activeModelCategory, setActiveModelCategory] = useState('所有模特')
+
+  const modelCategories = ['所有模特', '可爱活泼']
+  const filteredModelLibrary = activeModelCategory === '所有模特'
+    ? modelLibrary
+    : modelLibrary.filter(modelItem => modelItem.tags.includes(activeModelCategory))
+  const modelLibraryEmptyText = modelLibrary.length === 0
+    ? '暂无可选模特，请将图片放入服务器模特目录'
+    : `暂无${activeModelCategory}分类模特`
 
   // 将宽高转换为标准比例格式
   const formatAspectRatio = (width: number, height: number): string => {
@@ -212,6 +227,56 @@ export default function ImagePage() {
     infoSetter(null)
   }
 
+  const openModelLibrary = async () => {
+    setIsModelLibraryOpen(true)
+    setActiveModelCategory('所有模特')
+
+    if (modelLibrary.length > 0) return
+
+    setModelLibraryLoading(true)
+    setModelLibraryError(null)
+
+    try {
+      const models = await getModels()
+      setModelLibrary(models)
+    } catch (err: any) {
+      setModelLibraryError(err.response?.data?.error?.message || err.message || '模特库加载失败')
+    } finally {
+      setModelLibraryLoading(false)
+    }
+  }
+
+  const handleSelectModel = async (modelItem: ModelCard) => {
+  try {
+    setError(null)
+    const response = await fetch(modelItem.imageUrl)
+
+    if (!response.ok) {
+      throw new Error('模特图片下载失败')
+    }
+
+    const blob = await response.blob()
+    const extension = blob.type === 'image/png' ? 'png' : 'jpg'
+    const file = new File([blob], `${modelItem.name}.${extension}`, {
+      type: blob.type || 'image/jpeg',
+    })
+    const result = await validateImage(file)
+
+    if (!result.valid || !result.info) {
+      setError(result.error || '模特图片校验失败')
+      return
+    }
+
+    setModelFile(file)
+    if (modelPreview) URL.revokeObjectURL(modelPreview)
+    setModelPreview(URL.createObjectURL(file))
+    setModelInfo(result.info)
+    setIsModelLibraryOpen(false)
+  } catch (err: any) {
+    setError(err.response?.data?.error?.message || err.message || '选择模特失败')
+  }
+}
+
   const handleGenerate = async () => {
     if (!clothingFile || !sceneFile || !modelFile) {
       setError('请上传所有必填图片')
@@ -275,7 +340,8 @@ export default function ImagePage() {
     onChange,
     onDrop,
     onDragOver,
-    onClear
+    onClear,
+    onSelectModel
   }: {
     label: string
     preview: string | null
@@ -284,6 +350,7 @@ export default function ImagePage() {
     onDrop: (e: React.DragEvent) => void
     onDragOver: (e: React.DragEvent) => void
     onClear?: () => void
+    onSelectModel?: () => void
   }) => {
     const inputRef = useRef<HTMLInputElement>(null)
     return (
@@ -328,7 +395,22 @@ export default function ImagePage() {
               )}
             </div>
           ) : (
-            <span className="text-gray-500 text-sm">拖拽或点击上传 JPG/PNG，≤10MB</span>
+            <div className="flex min-h-40 flex-col items-center justify-center gap-3">
+              <span className="text-gray-500 text-sm">拖拽或点击上传 JPG/PNG，≤10MB</span>
+              {onSelectModel && (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-600 hover:border-blue-300 hover:bg-blue-100 transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onSelectModel()
+                  }}
+                >
+                  <Users className="w-4 h-4" />
+                  选择模特
+                </button>
+              )}
+            </div>
           )}
         </div>
         {imageInfo && (
@@ -355,6 +437,100 @@ export default function ImagePage() {
 
   return (
     <div className="h-[calc(100vh-64px)] flex bg-gray-50 overflow-hidden">
+      <Dialog open={isModelLibraryOpen} onOpenChange={setIsModelLibraryOpen}>
+        <DialogContent className="w-[760px] max-w-[92vw] max-h-[82vh] overflow-hidden p-0">
+          <DialogHeader className="border-b border-gray-100 px-5 py-4">
+            <div className="flex items-center justify-between gap-4">
+              <DialogTitle>选择模特</DialogTitle>
+              <button
+                type="button"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                onClick={() => setIsModelLibraryOpen(false)}
+                aria-label="关闭模特库"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </DialogHeader>
+
+          <div className="px-5 pt-4">
+            <div className="flex gap-2">
+              {modelCategories.map(category => (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={activeModelCategory === category}
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                    activeModelCategory === category
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                  onClick={() => setActiveModelCategory(category)}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="max-h-[58vh] overflow-y-auto p-5">
+            {modelLibraryLoading && (
+              <div className="py-16 text-center text-sm text-gray-500">正在加载模特库...</div>
+            )}
+
+            {!modelLibraryLoading && modelLibraryError && (
+              <div className="py-14 text-center">
+                <p className="text-sm text-red-500 mb-4">{modelLibraryError}</p>
+                <Button size="sm" onClick={openModelLibrary}>重试</Button>
+              </div>
+            )}
+
+            {!modelLibraryLoading && !modelLibraryError && filteredModelLibrary.length === 0 && (
+              <div className="py-16 text-center text-sm text-gray-400">{modelLibraryEmptyText}</div>
+            )}
+
+            {!modelLibraryLoading && !modelLibraryError && filteredModelLibrary.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {filteredModelLibrary.map(modelItem => (
+                  <Card
+                    key={modelItem.id}
+                    role="button"
+                    tabIndex={0}
+                    className="overflow-hidden cursor-pointer hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                    onClick={() => handleSelectModel(modelItem)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleSelectModel(modelItem)
+                      }
+                    }}
+                  >
+                    <div className="aspect-[3/4] bg-gray-50">
+                      <img
+                        src={modelItem.imageUrl}
+                        alt={modelItem.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="p-3">
+                      <div className="font-medium text-sm text-gray-900 truncate">{modelItem.name}</div>
+                      {modelItem.tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {modelItem.tags.map(tag => (
+                            <span key={tag} className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] text-blue-600">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
       {/* 左侧功能导航栏 */}
       <div className="w-20 bg-white border-r border-gray-200 flex flex-col py-4 flex-shrink-0">
         {subNavItems.map((item) => (
@@ -410,6 +586,7 @@ export default function ImagePage() {
               onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo)}
               onDragOver={handleDragOver}
               onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
+              onSelectModel={openModelLibrary}
             />
 
             <div>
