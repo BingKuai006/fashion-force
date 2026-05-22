@@ -438,13 +438,13 @@ export default function ImagePage() {
   return (
     <div className="h-[calc(100vh-64px)] flex bg-gray-50 overflow-hidden">
       <Dialog open={isModelLibraryOpen} onOpenChange={setIsModelLibraryOpen}>
-        <DialogContent className="w-[760px] max-w-[92vw] max-h-[82vh] overflow-hidden p-0">
+        <DialogContent className="w-screen h-screen max-w-none m-0 rounded-none">
           <DialogHeader className="border-b border-gray-100 px-5 py-4">
             <div className="flex items-center justify-between gap-4">
-              <DialogTitle>选择模特</DialogTitle>
+              <DialogTitle className="text-white">选择模特</DialogTitle>
               <button
                 type="button"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center bg-white text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
                 onClick={() => setIsModelLibraryOpen(false)}
                 aria-label="关闭模特库"
               >
@@ -473,7 +473,7 @@ export default function ImagePage() {
             </div>
           </div>
 
-          <div className="max-h-[58vh] overflow-y-auto p-5">
+          <div className="max-h-[calc(100vh-120px)] overflow-y-auto px-3 py-4">
             {modelLibraryLoading && (
               <div className="py-16 text-center text-sm text-gray-500">正在加载模特库...</div>
             )}
@@ -490,13 +490,13 @@ export default function ImagePage() {
             )}
 
             {!modelLibraryLoading && !modelLibraryError && filteredModelLibrary.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(256px, 1fr))' }}>
                 {filteredModelLibrary.map(modelItem => (
                   <Card
                     key={modelItem.id}
                     role="button"
                     tabIndex={0}
-                    className="overflow-hidden cursor-pointer hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                    className="w-64 overflow-hidden cursor-pointer hover:-translate-y-0.5 hover:shadow-lg transition-all"
                     onClick={() => handleSelectModel(modelItem)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -505,11 +505,11 @@ export default function ImagePage() {
                       }
                     }}
                   >
-                    <div className="aspect-[3/4] bg-gray-50">
+                    <div className="aspect-[12/16] bg-gray-50 overflow-hidden">
                       <img
                         src={modelItem.imageUrl}
                         alt={modelItem.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     </div>
                     <div className="p-3">

@@ -3,6 +3,7 @@ import axios from 'axios';
 import imageRouter from './image.js';
 import videoRouter from './video.js';
 import textRouter from './text.js';
+import modelsRouter from './models.js';
 const router = Router();
 // Health check
 router.get('/health', (_req, res) => {
@@ -41,4 +42,5 @@ router.get('/download', async (req, res) => {
 router.use('/image', imageRouter);
 router.use('/video', videoRouter);
 router.use('/text', textRouter);
+router.use('/models', modelsRouter);
 export default router;
