@@ -22,7 +22,7 @@ router.post('/clothe-change', imageUpload.fields([
     try {
         console.log('[Image] POST /clothe-change called');
         const files = req.files;
-        const { prompt, resolution, aspectRatio, count } = req.body;
+        const { prompt, resolution, aspectRatio, count, model } = req.body;
         // 验证必填文件
         if (!files.clothingImage?.[0] || !files.sceneImage?.[0] || !files.modelImage?.[0]) {
             return res.status(400).json({
@@ -42,6 +42,7 @@ router.post('/clothe-change', imageUpload.fields([
             resolution,
             aspectRatio: aspectRatio || '16:9',
             count: parseInt(count) || 1,
+            model,
         });
         res.json(result);
     }

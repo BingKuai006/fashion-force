@@ -12,6 +12,7 @@ export interface GenerateImageParams {
   resolution: string
   aspectRatio: string
   count: number
+  model?: string
 }
 
 export interface ImageResult {
@@ -52,38 +53,60 @@ function fileToBase64(file: Express.Multer.File): string {
 // ========== 主函数 ==========
 
 export async function generateImage(params: GenerateImageParams): Promise<ImageResult> {
+  // 1. 根据选择的模型决定 provider 和实际 model
+  let effectiveProvider = config.image.provider
+  let effectiveModel = config.image.model
+
+  if (params.model) {
+    if (params.model === 'gpt-image-2-all') {
+      effectiveProvider = 'apiyi'
+      effectiveModel = 'gpt-image-2-all'
+    } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+      effectiveProvider = 'dashscope'
+      effectiveModel = params.model
+    }
+  }
+
   console.log('=========================================')
   console.log(`📸 开始生成图片`)
-  console.log(`📍 Provider: ${config.image.provider}`)
-  console.log(`📍 Model: ${config.image.model}`)
+  console.log(`📍 Provider: ${effectiveProvider}`)
+  console.log(`📍 Model: ${effectiveModel}`)
   console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`)
   console.log(`📍 数量: ${params.count}`)
   console.log('=========================================')
 
-  // 1. 获取 Provider 实例（自动读取配置）
-  const provider = getProvider(config.image.provider)
+  // 2. 获取 Provider 实例
+  const imageProvider = getProvider(effectiveProvider)
 
-  // 2. 计算目标尺寸
+  // 3. 计算目标尺寸
   const { width, height } = getTargetDimensions(params.resolution, params.aspectRatio)
 
-  // 3. 构建提示词
+  // 4. 构建提示词
   const prompt = buildClothingSwapPrompt({
     userPrompt: params.prompt,
     aspectRatio: params.aspectRatio,
     resolution: params.resolution
   })
+  console.log(`📝 提示词内容:\n${prompt}`)
 
-  // 4. 图片转 base64
+  // 5. 图片转 base64
   const images = {
     clothing: fileToBase64(params.clothingImage),
     scene: fileToBase64(params.sceneImage),
     model: fileToBase64(params.modelImage)
   }
 
-  // 5. 调用 Provider 生成图片（顺序：模特、衣服、场景）
-  console.log(`🚀 调用 ${provider.name}.generateImage()...`)
-  const result = await provider.generateImage!({
-    model: config.image.model,
+  // 打印传给模型的图片顺序
+  const imageOrder = ['model', 'clothing', 'scene']
+  console.log(`🖼️ 传给模型的图片顺序: ${imageOrder.join(' → ')}`)
+  console.log(`   1. 模特 (${params.modelImage.originalname})`)
+  console.log(`   2. 衣服 (${params.clothingImage.originalname})`)
+  console.log(`   3. 场景 (${params.sceneImage.originalname})`)
+
+  // 6. 调用 Provider 生成图片（顺序：模特、衣服、场景）
+  console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
+  const result = await imageProvider.generateImage!({
+    model: effectiveModel,
     prompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
     width,

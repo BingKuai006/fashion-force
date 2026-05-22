@@ -39,6 +39,7 @@ export default function ImagePage() {
   const [results, setResults] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [prompt, setPrompt] = useState("")
+  const [model, setModel] = useState("qwen-image-edit-plus")
   const [resolution, setResolution] = useState("1024*1024")
   const [aspectRatio, setAspectRatio] = useState("3:4")
   const [count, setCount] = useState(1)
@@ -223,7 +224,8 @@ export default function ImagePage() {
         prompt,
         resolution,
         aspectRatio,
-        count
+        count,
+        model
       })
 
       clearInterval(interval)
@@ -370,6 +372,16 @@ export default function ImagePage() {
                 onChange={(e) => setPrompt(e.target.value)}
                 maxLength={500}
               />
+            </div>
+
+            <div>
+              <Label className="text-sm font-medium">模型选择</Label>
+              <Select className="mt-2 h-10" value={model} onChange={(e) => setModel(e.target.value)}>
+                <option value="qwen-image-2.0">qwen-image-2.0 (DashScope)</option>
+                <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
+                <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
+                <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+              </Select>
             </div>
 
             <div>
@@ -542,9 +554,9 @@ export default function ImagePage() {
 
           {!previewImage && (
             <div className="h-full flex flex-col">
-              <h2 className="text-lg font-bold mb-4">生成结果</h2>
+              <h2 className="text-lg font-bold mb-4 flex-shrink-0">生成结果</h2>
 
-              <div className="flex-1 flex items-start justify-center">
+              <div className="flex-1 overflow-y-auto min-h-0">
                 {results.length === 0 && !isGenerating && (
                   <div className="text-center text-gray-400 py-32">
                     <div className="text-5xl mb-3">🖼</div>
