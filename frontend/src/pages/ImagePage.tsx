@@ -5,6 +5,7 @@ import { Select } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Trash2, Upload } from "lucide-react"
 import { generateImage, downloadImage } from "@/services/api"
 
 const subNavItems = [
@@ -201,6 +202,16 @@ export default function ImagePage() {
     e.stopPropagation()
   }
 
+  const clearUpload = (
+    setter: (url: string | null) => void,
+    fileSetter: (file: File | null) => void,
+    infoSetter: (info: ImageInfo | null) => void
+  ) => {
+    setter(null)
+    fileSetter(null)
+    infoSetter(null)
+  }
+
   const handleGenerate = async () => {
     if (!clothingFile || !sceneFile || !modelFile) {
       setError('请上传所有必填图片')
@@ -263,7 +274,8 @@ export default function ImagePage() {
     imageInfo,
     onChange,
     onDrop,
-    onDragOver
+    onDragOver,
+    onClear
   }: {
     label: string
     preview: string | null
@@ -271,19 +283,50 @@ export default function ImagePage() {
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
     onDrop: (e: React.DragEvent) => void
     onDragOver: (e: React.DragEvent) => void
+    onClear?: () => void
   }) => {
     const inputRef = useRef<HTMLInputElement>(null)
     return (
       <div>
         <Label>{label}</Label>
         <div
-          className="border-2 border-dashed border-gray-300 rounded-lg p-6 mt-2 text-center cursor-pointer hover:border-gray-400 transition-colors"
+          className="border-2 border-dashed border-gray-300 rounded-lg p-3 mt-2 text-center cursor-pointer hover:border-gray-400 transition-colors"
           onClick={() => inputRef.current?.click()}
           onDrop={onDrop}
           onDragOver={onDragOver}
         >
           {preview ? (
-            <img src={preview} alt={label} className="max-h-32 mx-auto rounded object-contain" />
+            <div className="grid min-h-40 grid-cols-[minmax(0,1fr)_44px] items-center gap-2">
+              <img src={preview} alt={label} className="max-h-40 w-full rounded object-contain" />
+              {onClear && (
+                <div className="flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    className="w-9 h-9 rounded-full bg-white/95 shadow-md border border-gray-200 flex items-center justify-center text-gray-600 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50 transition-colors"
+                    title="重新上传"
+                    aria-label="重新上传"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      inputRef.current?.click()
+                    }}
+                  >
+                    <Upload className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="w-9 h-9 rounded-full bg-white/95 shadow-md border border-gray-200 flex items-center justify-center text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
+                    title="删除"
+                    aria-label="删除"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onClear()
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <span className="text-gray-500 text-sm">拖拽或点击上传 JPG/PNG，≤10MB</span>
           )}
@@ -301,7 +344,10 @@ export default function ImagePage() {
           type="file"
           accept="image/jpeg,image/png"
           className="hidden"
-          onChange={onChange}
+          onChange={(e) => {
+            onChange(e)
+            e.currentTarget.value = ''
+          }}
         />
       </div>
     )
@@ -343,6 +389,7 @@ export default function ImagePage() {
               onChange={(e) => handleFileChange(e, setClothingPreview, setClothingFile, setClothingInfo, 'clothingImage')}
               onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo)}
               onDragOver={handleDragOver}
+              onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)}
             />
 
             <UploadZone
@@ -352,6 +399,7 @@ export default function ImagePage() {
               onChange={(e) => handleFileChange(e, setScenePreview, setSceneFile, setSceneInfo, 'sceneImage')}
               onDrop={(e) => handleDrop(e, setScenePreview, setSceneFile, setSceneInfo)}
               onDragOver={handleDragOver}
+              onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo)}
             />
 
             <UploadZone
@@ -361,6 +409,7 @@ export default function ImagePage() {
               onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, 'modelImage')}
               onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo)}
               onDragOver={handleDragOver}
+              onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
             />
 
             <div>
