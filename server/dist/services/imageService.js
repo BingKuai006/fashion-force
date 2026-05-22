@@ -59,7 +59,10 @@ export async function generateImage(params) {
     const prompt = buildClothingSwapPrompt({
         userPrompt: params.prompt,
         aspectRatio: params.aspectRatio,
-        resolution: params.resolution
+        resolution: params.resolution,
+        gender: params.gender,
+        age: params.age,
+        clothingType: params.clothingType
     });
     console.log(`📝 提示词内容:\n${prompt}`);
     // 5. 图片转 base64

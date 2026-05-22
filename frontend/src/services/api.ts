@@ -55,6 +55,9 @@ export async function generateImage(params: {
   aspectRatio?: string
   count?: number
   model?: string
+  gender?: string
+  age?: string
+  clothingType?: string
 }) {
   const formData = new FormData()
   formData.append('clothingImage', params.clothingImage)
@@ -65,6 +68,9 @@ export async function generateImage(params: {
   if (params.aspectRatio) formData.append('aspectRatio', params.aspectRatio)
   if (params.count) formData.append('count', String(params.count))
   if (params.model) formData.append('model', params.model)
+  if (params.gender) formData.append('gender', params.gender)
+  if (params.age) formData.append('age', params.age)
+  if (params.clothingType) formData.append('clothingType', params.clothingType)
 
   const response = await axios.post(`${API_BASE}/image/clothe-change`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

@@ -26,7 +26,7 @@ router.post('/clothe-change', imageUpload.fields([
     console.log('[Image] POST /clothe-change called');
 
     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
-    const { prompt, resolution, aspectRatio, count, model } = req.body;
+    const { prompt, resolution, aspectRatio, count, model, gender, age, clothingType } = req.body;
 
     // 验证必填文件
     if (!files.clothingImage?.[0] || !files.sceneImage?.[0] || !files.modelImage?.[0]) {
@@ -49,6 +49,9 @@ router.post('/clothe-change', imageUpload.fields([
       aspectRatio: aspectRatio || '16:9',
       count: parseInt(count) || 1,
       model,
+      gender,
+      age,
+      clothingType,
     });
 
     res.json(result);

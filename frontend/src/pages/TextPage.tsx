@@ -190,7 +190,7 @@ export default function TextPage() {
       {/* 主内容区域 - 左右两大模块 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 左侧：表单上传区域 */}
-        <div className="w-96 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
+        <div className="w-1/3 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
           <div className="px-6 py-5 border-b border-gray-50 flex-shrink-0">
             <h1 className="text-xl font-semibold text-gray-800">话术文本生成</h1>
             <p className="text-sm text-gray-500 mt-1">

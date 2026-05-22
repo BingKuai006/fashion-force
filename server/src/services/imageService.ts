@@ -13,6 +13,9 @@ export interface GenerateImageParams {
   aspectRatio: string
   count: number
   model?: string
+  gender?: string
+  age?: string
+  clothingType?: string
 }
 
 export interface ImageResult {
@@ -85,7 +88,10 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
   const prompt = buildClothingSwapPrompt({
     userPrompt: params.prompt,
     aspectRatio: params.aspectRatio,
-    resolution: params.resolution
+    resolution: params.resolution,
+    gender: params.gender,
+    age: params.age,
+    clothingType: params.clothingType
   })
   console.log(`📝 提示词内容:\n${prompt}`)
 

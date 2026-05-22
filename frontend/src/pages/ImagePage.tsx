@@ -41,6 +41,10 @@ export default function ImagePage() {
   const [progress, setProgress] = useState(0)
   const [results, setResults] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [classificationError, setClassificationError] = useState<string | null>(null)
+  const [clothingError, setClothingError] = useState<string | null>(null)
+  const [sceneError, setSceneError] = useState<string | null>(null)
+  const [modelError, setModelError] = useState<string | null>(null)
   const [prompt, setPrompt] = useState("")
   const [model, setModel] = useState("qwen-image-edit-plus")
   const [resolution, setResolution] = useState("1024*1024")
@@ -63,6 +67,13 @@ export default function ImagePage() {
   const filteredModelLibrary = activeModelCategory === '所有模特'
     ? modelLibrary
     : modelLibrary.filter(modelItem => modelItem.tags.includes(activeModelCategory))
+
+  const genderOptions = ['女装', '男装']
+  const ageOptions = ['老人', '成人', '青少年', '大童', '中童', '小童', '幼童']
+  const clothingTypeOptions = ['上装', '下装', '套装', '连体衣', '连衣裙']
+  const [selectedGender, setSelectedGender] = useState<string | null>(null)
+  const [selectedAge, setSelectedAge] = useState<string | null>(null)
+  const [selectedClothingType, setSelectedClothingType] = useState<string | null>(null)
   const modelLibraryEmptyText = modelLibrary.length === 0
     ? '暂无可选模特，请将图片放入服务器模特目录'
     : `暂无${activeModelCategory}分类模特`
@@ -168,20 +179,20 @@ export default function ImagePage() {
     setter: (url: string | null) => void,
     fileSetter: (file: File | null) => void,
     infoSetter: (info: ImageInfo | null) => void,
-    fieldName: string
+    errorSetter: (error: string | null) => void
   ) => {
     const file = e.target.files?.[0]
-    console.log(`[ImagePage] File selected for ${fieldName}:`, file?.name, file?.size)
+    console.log(`[ImagePage] File selected:`, file?.name, file?.size)
 
     if (file) {
       const result = await validateImage(file)
 
       if (!result.valid || !result.info) {
-        setError(result.error || '图片校验失败')
+        errorSetter(result.error || '图片校验失败')
         return
       }
 
-      setError(null)
+      errorSetter(null)
       setter(URL.createObjectURL(file))
       fileSetter(file)
       infoSetter(result.info)
@@ -192,7 +203,8 @@ export default function ImagePage() {
     e: React.DragEvent,
     setter: (url: string | null) => void,
     fileSetter: (file: File | null) => void,
-    infoSetter: (info: ImageInfo | null) => void
+    infoSetter: (info: ImageInfo | null) => void,
+    errorSetter: (error: string | null) => void
   ) => {
     e.preventDefault()
     e.stopPropagation()
@@ -201,11 +213,11 @@ export default function ImagePage() {
       const result = await validateImage(file)
 
       if (!result.valid || !result.info) {
-        setError(result.error || '图片校验失败')
+        errorSetter(result.error || '图片校验失败')
         return
       }
 
-      setError(null)
+      errorSetter(null)
       setter(URL.createObjectURL(file))
       fileSetter(file)
       infoSetter(result.info)
@@ -283,6 +295,12 @@ export default function ImagePage() {
       return
     }
 
+    if (!selectedGender || !selectedAge || !selectedClothingType) {
+      setClassificationError('请选择完整的分类（性别、年龄、服装类型）')
+      return
+    }
+
+    setClassificationError(null)
     setIsGenerating(true)
     setProgress(0)
     setError(null)
@@ -301,7 +319,10 @@ export default function ImagePage() {
         resolution,
         aspectRatio,
         count,
-        model
+        model,
+        gender: selectedGender || undefined,
+        age: selectedAge || undefined,
+        clothingType: selectedClothingType || undefined
       })
 
       clearInterval(interval)
@@ -337,6 +358,7 @@ export default function ImagePage() {
     label,
     preview,
     imageInfo,
+    error,
     onChange,
     onDrop,
     onDragOver,
@@ -346,6 +368,7 @@ export default function ImagePage() {
     label: string
     preview: string | null
     imageInfo: ImageInfo | null
+    error?: string | null
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
     onDrop: (e: React.DragEvent) => void
     onDragOver: (e: React.DragEvent) => void
@@ -356,6 +379,11 @@ export default function ImagePage() {
     return (
       <div>
         <Label>{label}</Label>
+        {error && (
+          <Alert variant="destructive" className="mt-2 py-2">
+            <AlertDescription className="text-sm">{error}</AlertDescription>
+          </Alert>
+        )}
         <div
           className="border-2 border-dashed border-gray-300 rounded-lg p-3 mt-2 text-center cursor-pointer hover:border-gray-400 transition-colors"
           onClick={() => inputRef.current?.click()}
@@ -552,7 +580,7 @@ export default function ImagePage() {
       {/* 主内容区域 - 左右两大模块 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 左侧：表单上传区域 */}
-        <div className="w-96 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 h-full">
+        <div className="w-1/3 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 h-full">
           <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
             <h1 className="text-lg font-bold">制作图片 - {subNavItems.find(i => i.id === activeSubNav)?.label}</h1>
           </div>
@@ -562,18 +590,88 @@ export default function ImagePage() {
               label="服装实拍图 *"
               preview={clothingPreview}
               imageInfo={clothingInfo}
-              onChange={(e) => handleFileChange(e, setClothingPreview, setClothingFile, setClothingInfo, 'clothingImage')}
-              onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo)}
+              error={clothingError}
+              onChange={(e) => handleFileChange(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
+              onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
               onDragOver={handleDragOver}
               onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)}
             />
+
+            <div className="space-y-3">
+              <Label className="text-sm font-medium">请选择分类</Label>
+              {classificationError && (
+                <Alert variant="destructive" className="py-2">
+                  <AlertDescription className="text-sm">{classificationError}</AlertDescription>
+                </Alert>
+              )}
+              <div className="space-y-3">
+                <div>
+                  <div className="text-xs text-gray-500 mb-1.5">性别</div>
+                  <div className="flex flex-wrap gap-2">
+                    {genderOptions.map(option => (
+                      <button
+                        key={option}
+                        type="button"
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                          selectedGender === option
+                            ? 'bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                        }`}
+                        onClick={() => { setSelectedGender(option); setClassificationError(null) }}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500 mb-1.5">年龄</div>
+                  <div className="flex flex-wrap gap-2">
+                    {ageOptions.map(option => (
+                      <button
+                        key={option}
+                        type="button"
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                          selectedAge === option
+                            ? 'bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                        }`}
+                        onClick={() => { setSelectedAge(option); setClassificationError(null) }}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500 mb-1.5">服装类型</div>
+                  <div className="flex flex-wrap gap-2">
+                    {clothingTypeOptions.map(option => (
+                      <button
+                        key={option}
+                        type="button"
+                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                          selectedClothingType === option
+                            ? 'bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                        }`}
+                        onClick={() => { setSelectedClothingType(option); setClassificationError(null) }}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             <UploadZone
               label="场景参考图 *"
               preview={scenePreview}
               imageInfo={sceneInfo}
-              onChange={(e) => handleFileChange(e, setScenePreview, setSceneFile, setSceneInfo, 'sceneImage')}
-              onDrop={(e) => handleDrop(e, setScenePreview, setSceneFile, setSceneInfo)}
+              error={sceneError}
+              onChange={(e) => handleFileChange(e, setScenePreview, setSceneFile, setSceneInfo, setSceneError)}
+              onDrop={(e) => handleDrop(e, setScenePreview, setSceneFile, setSceneInfo, setSceneError)}
               onDragOver={handleDragOver}
               onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo)}
             />
@@ -582,8 +680,9 @@ export default function ImagePage() {
               label="模特图 *"
               preview={modelPreview}
               imageInfo={modelInfo}
-              onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, 'modelImage')}
-              onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo)}
+              error={modelError}
+              onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+              onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
               onDragOver={handleDragOver}
               onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
               onSelectModel={openModelLibrary}
@@ -644,7 +743,7 @@ export default function ImagePage() {
           {/* 底部生成按钮 */}
           <div className="p-5 border-t border-gray-100 flex-shrink-0">
             {error && (
-              <Alert className="mb-3 py-2">
+              <Alert variant="destructive" className="mb-3 py-2">
                 <AlertDescription className="text-sm">{error}</AlertDescription>
               </Alert>
             )}

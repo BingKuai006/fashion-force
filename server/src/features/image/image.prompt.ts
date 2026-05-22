@@ -6,6 +6,9 @@ export interface BuildClothingSwapOptions {
   aspectRatio: string
   resolution: string
   userPrompt?: string
+  gender?: string
+  age?: string
+  clothingType?: string
 }
 
 /**
@@ -64,14 +67,45 @@ const PV_ATTENTION_DIMENSIONS = `1. 景别：空间远近、取景范围，描�
  * 构建换衣提示词
  */
 export function buildClothingSwapPrompt(options: BuildClothingSwapOptions): string {
-  const { userPrompt, aspectRatio, resolution } = options
+  const { userPrompt, aspectRatio, resolution, gender, age, clothingType } = options
+
+  const categoryDescriptions: Record<string, string> = {
+    '女装': '女性服装，展示女性的优雅、柔美或时尚感',
+    '男装': '男性服装，展示男性的阳刚、稳重或帅气感',
+    '老人': '老年模特，适合展示中老年服饰，体现成熟稳重的气质',
+    '成人': '成年模特，适合展示各类成人服装',
+    '青少年': '青少年模特，适合展示年轻、活力的服装风格',
+    '大童': '大童模特（约10-14岁），适合展示大龄儿童服装',
+    '中童': '中童模特（约6-10岁），适合展示中龄儿童服装',
+    '小童': '小童模特（约3-6岁），适合展示幼龄儿童服装',
+    '幼童': '幼童模特（3岁以下），适合展示婴幼儿服装'
+  }
+
+  const clothingTypeDescriptions: Record<string, string> = {
+    '上装': '上装（衬衫、T恤、卫衣、毛衣、外套等）',
+    '下装': '下装（裤子、裙子、短裤等）',
+    '套装': '套装（上下搭配的完整服装）',
+    '连体衣': '连体衣（连身裤、连体裤等）',
+    '连衣裙': '连衣裙（one-piece连衣裙）'
+  }
+
+  let categoryInfo = ''
+  if (gender || age || clothingType) {
+    const parts: string[] = []
+    if (gender && categoryDescriptions[gender]) parts.push(categoryDescriptions[gender])
+    if (age && categoryDescriptions[age]) parts.push(categoryDescriptions[age])
+    if (clothingType && clothingTypeDescriptions[clothingType]) parts.push(clothingTypeDescriptions[clothingType])
+    if (parts.length > 0) {
+      categoryInfo = `\n【服装分类】\n${parts.join('，')}`
+    }
+  }
 
   return `
 【输出规格】
 图片质量：清晰度、细节表现、色彩还原、对比度、亮度等基本视觉质量指标
 - 宽高比：${aspectRatio}
 - 分辨率：${resolution}
-
+${categoryInfo}
 ${userPrompt ? `【用户补充】\n${userPrompt}` : ''}`.trim()
 }
 
