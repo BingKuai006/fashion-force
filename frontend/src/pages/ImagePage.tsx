@@ -889,57 +889,38 @@ export default function ImagePage() {
                   </div>
                 )}
 
-                {results.length === 1 && (
-                  <div className="flex flex-col items-center">
-                    <div
-                      className="bg-white rounded-xl shadow-lg p-4 max-w-md cursor-zoom-in hover:shadow-xl transition-shadow"
-                      onClick={() => setPreviewImage(results[0])}
-                    >
-                      <img src={results[0]} alt="生成结果" className="w-full rounded-lg pointer-events-none" />
-                    </div>
-                    {resultsInfo[0] && (
-                      <div className="mt-3 text-xs text-gray-500 text-center space-y-1">
-                        <p>尺寸: {resultsInfo[0].width} x {resultsInfo[0].height} px</p>
-                        <p>比例: {formatAspectRatio(resultsInfo[0].width, resultsInfo[0].height)}</p>
-                      </div>
-                    )}
-                    <div className="mt-4">
-                      <Button
-                        className="px-6"
-                        onClick={() => downloadImage(results[0], `生成结果_${Date.now()}.png`)}
-                      >
-                        下载图片
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {results.length > 1 && (
-                  <div className="flex flex-wrap gap-4 justify-center w-full">
+                {(results.length >= 1) && (
+                  <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(256px, 1fr))' }}>
                     {results.map((url, i) => (
-                      <div key={i} className="bg-white rounded-xl shadow-lg p-3 w-64">
-                        <div
-                          className="cursor-zoom-in hover:opacity-90 transition-opacity"
-                          onClick={() => setPreviewImage(url)}
-                        >
-                          <img src={url} alt={`结果 ${i + 1}`} className="w-full rounded-lg pointer-events-none" />
+                      <Card
+                        key={i}
+                        className="overflow-hidden cursor-zoom-in hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                        onClick={() => setPreviewImage(url)}
+                      >
+                        <div className="bg-gray-50 overflow-hidden">
+                          <img src={url} alt={`结果 ${i + 1}`} className="w-full object-contain" />
                         </div>
-                        {resultsInfo[i] && (
-                          <div className="mt-2 text-xs text-gray-500 text-center space-y-1">
-                            <p>尺寸: {resultsInfo[i]!.width} x {resultsInfo[i]!.height} px</p>
-                            <p>比例: {formatAspectRatio(resultsInfo[i]!.width, resultsInfo[i]!.height)}</p>
+                        <div className="p-3">
+                          {resultsInfo[i] && (
+                            <div className="text-xs text-gray-500 space-y-1">
+                              <p>尺寸: {resultsInfo[i]!.width} x {resultsInfo[i]!.height} px</p>
+                              <p>比例: {formatAspectRatio(resultsInfo[i]!.width, resultsInfo[i]!.height)}</p>
+                            </div>
+                          )}
+                          <div className="mt-2">
+                            <Button
+                              className="w-full text-sm"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                downloadImage(url, `生成结果_${i + 1}_${Date.now()}.png`)
+                              }}
+                            >
+                              下载
+                            </Button>
                           </div>
-                        )}
-                        <div className="mt-2">
-                          <Button
-                            className="w-full text-sm"
-                            size="sm"
-                            onClick={() => downloadImage(url, `生成结果_${i + 1}_${Date.now()}.png`)}
-                          >
-                            下载
-                          </Button>
                         </div>
-                      </div>
+                      </Card>
                     ))}
                   </div>
                 )}
