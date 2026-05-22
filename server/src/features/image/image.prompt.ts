@@ -67,7 +67,6 @@ export function buildClothingSwapPrompt(options: BuildClothingSwapOptions): stri
   const { userPrompt, aspectRatio, resolution } = options
 
   return `
-
 【输出规格】
 图片质量：清晰度、细节表现、色彩还原、对比度、亮度等基本视觉质量指标
 - 宽高比：${aspectRatio}
