@@ -39,10 +39,16 @@ export default function UpscalePage() {
   const [results, setResults] = useState<string[]>([])
   const [resultsInfo, setResultsInfo] = useState<(ImageInfo | null)[]>([])
   const [previewImage, setPreviewImage] = useState<string | null>(null)
-  const [previewScale, setPreviewScale] = useState(1)
-  const [isDragging, setIsDragging] = useState(false)
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
-  const [imageOffset, setImageOffset] = useState({ x: 0, y: 0 })
+  const [previewIndex, setPreviewIndex] = useState<number>(-1)
+  const [compareMode, setCompareMode] = useState(false)
+  const [leftScale, setLeftScale] = useState(1)
+  const [leftOffset, setLeftOffset] = useState({ x: 0, y: 0 })
+  const [rightScale, setRightScale] = useState(1)
+  const [rightOffset, setRightOffset] = useState({ x: 0, y: 0 })
+  const [isDraggingLeft, setIsDraggingLeft] = useState(false)
+  const [isDraggingRight, setIsDraggingRight] = useState(false)
+  const [dragStartLeft, setDragStartLeft] = useState({ x: 0, y: 0 })
+  const [dragStartRight, setDragStartRight] = useState({ x: 0, y: 0 })
   const [activeSubNav, setActiveSubNav] = useState('upscale')
 
   const formatFileSize = (bytes: number): string => {
@@ -50,6 +56,9 @@ export default function UpscalePage() {
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB'
     return (bytes / (1024 * 1024)).toFixed(2) + ' MB'
   }
+
+  const resetLeftView = () => { setLeftScale(1); setLeftOffset({ x: 0, y: 0 }) }
+  const resetRightView = () => { setRightScale(1); setRightOffset({ x: 0, y: 0 }) }
 
   const formatAspectRatio = (width: number, height: number): string => {
     const ratio = width / height
@@ -296,51 +305,134 @@ export default function UpscalePage() {
       <div className="flex-1 bg-gray-50 p-6 overflow-hidden h-full relative">
         {previewImage && (
           <div
-            className="fixed inset-0 bg-black bg-opacity-80 z-50 flex flex-col items-center justify-center"
-            onClick={() => { setPreviewImage(null); setPreviewScale(1); setImageOffset({ x: 0, y: 0 }) }}
+            className="fixed inset-0 bg-black bg-opacity-90 z-50 flex flex-col items-center justify-center"
+            onClick={() => { setPreviewImage(null); setPreviewIndex(-1); setCompareMode(false); resetLeftView(); resetRightView() }}
           >
             <button
-              onClick={(e) => { e.stopPropagation(); setPreviewImage(null); setPreviewScale(1); setImageOffset({ x: 0, y: 0 }) }}
+              onClick={(e) => { e.stopPropagation(); setPreviewImage(null); setPreviewIndex(-1); setCompareMode(false); resetLeftView(); resetRightView() }}
               className="absolute top-6 right-6 w-10 h-10 bg-gray-800 hover:bg-gray-700 rounded-full flex items-center justify-center text-white text-2xl transition-colors z-[60]"
             >
               ×
             </button>
-            <div
-              className="mb-auto cursor-grab active:cursor-grabbing"
-              onClick={(e) => e.stopPropagation()}
-              onMouseDown={(e) => { e.stopPropagation(); setIsDragging(true); setDragStart({ x: e.clientX - imageOffset.x, y: e.clientY - imageOffset.y }) }}
-              onMouseMove={(e) => { if (isDragging) { e.stopPropagation(); setImageOffset({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y }) } }}
-              onMouseUp={(e) => { e.stopPropagation(); setIsDragging(false) }}
-              onMouseLeave={(e) => { e.stopPropagation(); setIsDragging(false) }}
-              onWheel={(e) => { e.stopPropagation(); const delta = e.deltaY > 0 ? -0.1 : 0.1; setPreviewScale(s => Math.max(0.25, Math.min(3, s + delta))) }}
-            >
-              <img
-                src={previewImage}
-                alt="放大查看"
-                className="max-w-[90vw] max-h-[75vh] object-contain bg-white transition-transform duration-200 mt-20 select-none"
-                style={{ transform: `scale(${previewScale}) translate(${imageOffset.x / previewScale}px, ${imageOffset.y / previewScale}px)`, transition: isDragging ? 'none' : 'transform 0.2s' }}
-                draggable={false}
-              />
-            </div>
-            {previewScale !== 1 && <div className="mb-2 text-sm text-gray-400 z-[60]">{Math.round(previewScale * 100)}%</div>}
-            <div className="flex gap-2 mb-8 bg-gray-800 rounded-full px-4 py-2 z-[60]" onClick={(e) => e.stopPropagation()}>
-              {results.length > 1 && (
-                <button
-                  onClick={() => { const i = results.indexOf(previewImage); setPreviewImage(results[(i + 1) % results.length]); setPreviewScale(1); setImageOffset({ x: 0, y: 0 }) }}
-                  className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors"
-                >
-                  ⇝
-                </button>
-              )}
-              <button onClick={() => setPreviewScale(s => Math.max(0.25, s - 0.25))} className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl font-bold">−</button>
-              <button onClick={() => setPreviewScale(s => Math.min(3, s + 0.25))} className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl font-bold">+</button>
+
+            {/* 对比模式标签页 */}
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 flex gap-2 z-[60]" onClick={(e) => e.stopPropagation()}>
               <button
-                onClick={() => { const i = results.indexOf(previewImage); downloadImage(previewImage, `超分结果_${i >= 0 ? i + 1 : ''}_${Date.now()}.png`) }}
-                className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl"
+                onClick={() => setCompareMode(false)}
+                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${!compareMode ? 'bg-white text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
               >
-                ⬇
+                单图查看
+              </button>
+              <button
+                onClick={() => setCompareMode(true)}
+                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${compareMode ? 'bg-white text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
+              >
+                原图对比
               </button>
             </div>
+
+            {/* 单图模式 */}
+            {!compareMode && (
+              <>
+                <div
+                  className="mb-auto cursor-grab active:cursor-grabbing mt-16"
+                  onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => { e.stopPropagation(); setIsDraggingLeft(true); setDragStartLeft({ x: e.clientX - leftOffset.x, y: e.clientY - leftOffset.y }) }}
+                  onMouseMove={(e) => { if (isDraggingLeft) { e.stopPropagation(); setLeftOffset({ x: e.clientX - dragStartLeft.x, y: e.clientY - dragStartLeft.y }) } }}
+                  onMouseUp={(e) => { e.stopPropagation(); setIsDraggingLeft(false) }}
+                  onMouseLeave={(e) => { e.stopPropagation(); setIsDraggingLeft(false) }}
+                  onWheel={(e) => { e.stopPropagation(); const delta = e.deltaY > 0 ? -0.1 : 0.1; setLeftScale(s => Math.max(0.25, Math.min(3, s + delta))) }}
+                >
+                  <img
+                    src={previewImage}
+                    alt="放大查看"
+                    className="max-w-[90vw] max-h-[70vh] object-contain bg-white transition-transform duration-200 select-none"
+                    style={{ transform: `scale(${leftScale}) translate(${leftOffset.x / leftScale}px, ${leftOffset.y / leftScale}px)`, transition: isDraggingLeft ? 'none' : 'transform 0.2s' }}
+                    draggable={false}
+                  />
+                </div>
+                {leftScale !== 1 && <div className="mb-2 text-sm text-gray-400 z-[60]">{Math.round(leftScale * 100)}%</div>}
+                <div className="flex gap-2 mb-8 bg-gray-800 rounded-full px-4 py-2 z-[60]" onClick={(e) => e.stopPropagation()}>
+                  {results.length > 1 && (
+                    <button
+                      onClick={() => { const i = results.indexOf(previewImage); setPreviewImage(results[(i + 1) % results.length]); setLeftScale(1); setLeftOffset({ x: 0, y: 0 }) }}
+                      className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors"
+                    >
+                      ⇝
+                    </button>
+                  )}
+                  <button onClick={() => setLeftScale(s => Math.max(0.25, s - 0.25))} className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl font-bold">−</button>
+                  <button onClick={() => setLeftScale(s => Math.min(3, s + 0.25))} className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl font-bold">+</button>
+                  <button
+                    onClick={() => { const i = results.indexOf(previewImage); downloadImage(previewImage, `超分结果_${i >= 0 ? i + 1 : ''}_${Date.now()}.png`) }}
+                    className="w-10 h-10 flex items-center justify-center text-white hover:bg-gray-700 rounded-full transition-colors text-xl"
+                  >
+                    ⬇
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* 对比模式：左右分屏 */}
+            {compareMode && preview && (
+              <div className="flex gap-1 mt-6 w-full max-w-[98vw] h-[82vh]" onClick={(e) => e.stopPropagation()}>
+                {/* 左侧：原图 */}
+                <div className="flex-1 flex flex-col items-center bg-gray-900 rounded-lg overflow-hidden">
+                  <div className="w-full py-2 bg-gray-800 text-center text-sm text-gray-300">原图 ({imageInfo?.width}×{imageInfo?.height})</div>
+                  <div
+                    className="flex-1 w-full flex items-center justify-center cursor-grab active:cursor-grabbing overflow-hidden"
+                    onMouseDown={(e) => { e.stopPropagation(); setIsDraggingLeft(true); setDragStartLeft({ x: e.clientX - leftOffset.x, y: e.clientY - leftOffset.y }) }}
+                    onMouseMove={(e) => { if (isDraggingLeft) { e.stopPropagation(); setLeftOffset({ x: e.clientX - dragStartLeft.x, y: e.clientY - dragStartLeft.y }) } }}
+                    onMouseUp={(e) => { e.stopPropagation(); setIsDraggingLeft(false) }}
+                    onMouseLeave={(e) => { e.stopPropagation(); setIsDraggingLeft(false) }}
+                    onWheel={(e) => { e.stopPropagation(); const delta = e.deltaY > 0 ? -0.1 : 0.1; setLeftScale(s => Math.max(0.25, Math.min(3, s + delta))) }}
+                  >
+                    <img
+                      src={preview}
+                      alt="原图"
+                      className="max-w-full max-h-full object-contain select-none"
+                      style={{ transform: `scale(${leftScale}) translate(${leftOffset.x / leftScale}px, ${leftOffset.y / leftScale}px)`, transition: isDraggingLeft ? 'none' : 'transform 0.2s' }}
+                      draggable={false}
+                    />
+                  </div>
+                  {leftScale !== 1 && <div className="py-1 text-xs text-gray-500">{Math.round(leftScale * 100)}%</div>}
+                  <div className="flex gap-1 py-2 bg-gray-800">
+                    <button onClick={() => setLeftScale(s => Math.max(0.25, s - 0.25))} className="w-8 h-8 flex items-center justify-center text-white hover:bg-gray-700 rounded transition-colors text-lg font-bold">−</button>
+                    <button onClick={() => setLeftScale(s => Math.min(3, s + 0.25))} className="w-8 h-8 flex items-center justify-center text-white hover:bg-gray-700 rounded transition-colors text-lg font-bold">+</button>
+                    <button onClick={resetLeftView} className="w-8 h-8 flex items-center justify-center text-white hover:bg-gray-700 rounded transition-colors text-sm">重置</button>
+                  </div>
+                </div>
+
+                {/* 右侧：生成图 */}
+                <div className="flex-1 flex flex-col items-center bg-gray-900 rounded-lg overflow-hidden">
+                  <div className="w-full py-2 bg-gray-800 text-center text-sm text-gray-300">
+                    生成结果 {resultsInfo[previewIndex] ? `(${resultsInfo[previewIndex]!.width}×${resultsInfo[previewIndex]!.height})` : ''}
+                  </div>
+                  <div
+                    className="flex-1 w-full flex items-center justify-center cursor-grab active:cursor-grabbing overflow-hidden"
+                    onMouseDown={(e) => { e.stopPropagation(); setIsDraggingRight(true); setDragStartRight({ x: e.clientX - rightOffset.x, y: e.clientY - rightOffset.y }) }}
+                    onMouseMove={(e) => { if (isDraggingRight) { e.stopPropagation(); setRightOffset({ x: e.clientX - dragStartRight.x, y: e.clientY - dragStartRight.y }) } }}
+                    onMouseUp={(e) => { e.stopPropagation(); setIsDraggingRight(false) }}
+                    onMouseLeave={(e) => { e.stopPropagation(); setIsDraggingRight(false) }}
+                    onWheel={(e) => { e.stopPropagation(); const delta = e.deltaY > 0 ? -0.1 : 0.1; setRightScale(s => Math.max(0.25, Math.min(3, s + delta))) }}
+                  >
+                    <img
+                      src={previewImage}
+                      alt="生成结果"
+                      className="max-w-full max-h-full object-contain select-none"
+                      style={{ transform: `scale(${rightScale}) translate(${rightOffset.x / rightScale}px, ${rightOffset.y / rightScale}px)`, transition: isDraggingRight ? 'none' : 'transform 0.2s' }}
+                      draggable={false}
+                    />
+                  </div>
+                  {rightScale !== 1 && <div className="py-1 text-xs text-gray-500">{Math.round(rightScale * 100)}%</div>}
+                  <div className="flex gap-1 py-2 bg-gray-800">
+                    <button onClick={() => setRightScale(s => Math.max(0.25, s - 0.25))} className="w-8 h-8 flex items-center justify-center text-white hover:bg-gray-700 rounded transition-colors text-lg font-bold">−</button>
+                    <button onClick={() => setRightScale(s => Math.min(3, s + 0.25))} className="w-8 h-8 flex items-center justify-center text-white hover:bg-gray-700 rounded transition-colors text-lg font-bold">+</button>
+                    <button onClick={resetRightView} className="w-8 h-8 flex items-center justify-center text-white hover:bg-gray-700 rounded transition-colors text-sm">重置</button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -360,7 +452,7 @@ export default function UpscalePage() {
                     <Card
                       key={i}
                       className="w-64 overflow-hidden cursor-zoom-in hover:-translate-y-0.5 hover:shadow-lg transition-all border-none"
-                      onClick={() => setPreviewImage(url)}
+                      onClick={() => { setPreviewImage(url); setPreviewIndex(i) }}
                     >
                       <div className="bg-gray-50 overflow-hidden">
                         <img src={url} alt={`结果 ${i + 1}`} className="w-full object-contain" />
