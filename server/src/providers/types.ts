@@ -14,6 +14,13 @@ export interface GenerateImageOptions {
   imageOrder?: string[]
 }
 
+export interface UpscaleImageOptions {
+  model: string
+  baseImage: string
+  upscaleFactor?: number
+  n?: number
+}
+
 export interface GenerateVideoOptions {
   model: string
   prompt: string
@@ -33,6 +40,10 @@ export interface AIProvider {
 
   // 图片生成
   generateImage?(options: GenerateImageOptions): Promise<string[]>
+
+  // 图片超分
+  upscaleImage?(options: UpscaleImageOptions): Promise<TaskStatusResponse>
+  getUpscaleTaskStatus?(taskId: string): Promise<TaskStatusResponse>
 
   // 视频生成（含 OSS 上传）
   uploadFileForVideo?(filePath: string, modelName: string): Promise<string>

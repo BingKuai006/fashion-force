@@ -145,4 +145,46 @@ router.post('/multi-clothe-change', imageUpload.fields([
   }
 });
 
+// POST /api/image/upscale - 图像超分
+router.post('/upscale', imageUpload.single('baseImage'), async (req, res, next) => {
+  const allowed = concurrency.acquire(req, 'image')
+  if (!allowed) {
+    return res.status(429).json({
+      error: {
+        code: 'CONCURRENCY_LIMIT',
+        message: '您当前有正在处理的任务，请稍后再试'
+      }
+    });
+  }
+
+  try {
+    console.log('[Image] POST /upscale called')
+
+    const file = req.file as Express.Multer.File
+    const { upscaleFactor, n } = req.body
+
+    if (!file) {
+      return res.status(400).json({
+        error: {
+          code: 'MISSING_REQUIRED_FIELDS',
+          message: '缺少必填图片字段：baseImage',
+          details: {}
+        }
+      });
+    }
+
+    const result = await imageService.upscaleImage({
+      baseImage: file,
+      upscaleFactor: upscaleFactor ? parseInt(upscaleFactor) : 2,
+      n: n ? parseInt(n) : 1,
+    })
+
+    res.json(result)
+  } catch (error) {
+    next(error)
+  } finally {
+    concurrency.release(req, 'image')
+  }
+});
+
 export default router;

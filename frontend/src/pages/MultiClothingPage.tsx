@@ -19,6 +19,7 @@ const subNavItems = [
   { id: 'flat', label: '服装转平铺', icon: '👚' },
   { id: '3d', label: '服装3D', icon: '🎽' },
   { id: 'batch', label: '批量出图', icon: '📋' },
+  { id: 'upscale', label: '图像超分', icon: '📷' },
 ]
 
 interface ImageInfo {
@@ -585,6 +586,8 @@ export default function MultiClothingPage() {
             onClick={() => {
               if (item.id === 'clothing') {
                 navigate('/image')
+              } else if (item.id === 'upscale') {
+                navigate('/image/upscale')
               } else {
                 setActiveSubNav(item.id)
               }

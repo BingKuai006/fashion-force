@@ -164,3 +164,21 @@ export async function generateText(params: {
   })
   return response.data
 }
+
+// 图像超分
+export async function upscaleImage(params: {
+  baseImage: File
+  upscaleFactor?: number
+  n?: number
+}) {
+  const formData = new FormData()
+  formData.append('baseImage', params.baseImage)
+  if (params.upscaleFactor) formData.append('upscaleFactor', String(params.upscaleFactor))
+  if (params.n) formData.append('n', String(params.n))
+
+  const response = await axios.post(`${API_BASE}/image/upscale`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 360000,
+  })
+  return response.data
+}

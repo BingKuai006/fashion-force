@@ -2,7 +2,49 @@ import fs from 'fs';
 import { config } from '../config/index.js';
 import { getProvider } from '../providers/factory.js';
 import { buildClothingSwapPrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js';
-// ========== 工具函数 ==========
+async function pollUpscaleTask(taskId) {
+    const MAX_TOTAL_TIME = 5 * 60 * 1000;
+    const INITIAL_INTERVAL = 2000;
+    const MAX_INTERVAL = 10000;
+    const BACKOFF_MULTIPLIER = 1.5;
+    const startTime = Date.now();
+    let currentInterval = INITIAL_INTERVAL;
+    while (true) {
+        if (Date.now() - startTime > MAX_TOTAL_TIME) {
+            throw new Error(`超分任务超时（${MAX_TOTAL_TIME / 1000}s），taskId: ${taskId}`);
+        }
+        await new Promise(resolve => setTimeout(resolve, currentInterval));
+        const imageProvider = getProvider('dashscope');
+        const status = await imageProvider.getUpscaleTaskStatus(taskId);
+        console.log(`[upscale] task=${taskId}, status=${status.status}`);
+        if (status.status === 'completed') {
+            return { images: status.result?.url ? [status.result.url] : [] };
+        }
+        if (status.status === 'failed') {
+            throw new Error(`超分任务失败: ${status.error || '未知错误'}`);
+        }
+        currentInterval = Math.min(currentInterval * BACKOFF_MULTIPLIER, MAX_INTERVAL);
+    }
+}
+export async function upscaleImage(params) {
+    console.log('=========================================');
+    console.log(`📸 开始图像超分`);
+    console.log(`📍 放大倍数: ${params.upscaleFactor || 2}x`);
+    console.log(`📍 数量: ${params.n || 1}`);
+    console.log('=========================================');
+    const imageProvider = getProvider('dashscope');
+    const taskResponse = await imageProvider.upscaleImage({
+        model: 'wanx2.1-imageedit',
+        baseImage: fileToBase64(params.baseImage),
+        upscaleFactor: params.upscaleFactor || 2,
+        n: params.n || 1
+    });
+    console.log(`🔄 超分任务已创建，taskId: ${taskResponse.taskId}`);
+    const result = await pollUpscaleTask(taskResponse.taskId);
+    console.log(`✅ 超分完成，共 ${result.images.length} 张图片`);
+    return result;
+}
+export const imageService = { generateImage, generateMultiImage, upscaleImage };
 /**
  * 计算目标尺寸：宽度、高度
  */
@@ -175,4 +217,3 @@ export async function generateMultiImage(params) {
     console.log(`✅ 生成成功，共 ${result.length} 张图片`);
     return { images: result };
 }
-export const imageService = { generateImage, generateMultiImage };

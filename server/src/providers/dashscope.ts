@@ -2,7 +2,7 @@ import axios from 'axios'
 import fs from 'fs'
 import path from 'path'
 import { ProviderConfig } from '../config/providers.js'
-import { AIProvider, GenerateImageOptions, GenerateVideoOptions, TaskStatusResponse } from './types.js'
+import { AIProvider, GenerateImageOptions, GenerateVideoOptions, TaskStatusResponse, UpscaleImageOptions } from './types.js'
 
 /**
  * 阿里云 DashScope Provider
@@ -201,6 +201,71 @@ export class DashScopeProvider implements AIProvider {
       taskId,
       status: statusMap[response.data.output.task_status] || 'pending',
       result: response.data.output.video_url ? { url: response.data.output.video_url } : undefined,
+      error: response.data.output.message
+    }
+  }
+
+  // ========== 图像超分 ==========
+  async upscaleImage(options: UpscaleImageOptions): Promise<TaskStatusResponse> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
+    const response = await axios.post(
+      `${this.config.baseUrl}/api/v1/services/aigc/image2image/image-synthesis`,
+      {
+        model: 'wanx2.1-imageedit',
+        input: {
+          function: 'super_resolution',
+          prompt: '图像超分。',
+          base_image_url: options.baseImage
+        },
+        parameters: {
+          upscale_factor: options.upscaleFactor || 2,
+          n: options.n || 1
+        }
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'X-DashScope-Async': 'enable',
+          ...this.config.extraHeaders
+        },
+        timeout: this.config.timeout || 60000
+      }
+    )
+
+    return {
+      taskId: response.data.output.task_id,
+      status: 'pending',
+      result: undefined,
+      error: undefined
+    }
+  }
+
+  async getUpscaleTaskStatus(taskId: string): Promise<TaskStatusResponse> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
+    const response = await axios.get(
+      `${this.config.baseUrl}/api/v1/tasks/${taskId}`,
+      {
+        headers: { 'Authorization': `Bearer ${apiKey}` },
+        timeout: 10000
+      }
+    )
+
+    const statusMap: Record<string, any> = {
+      'PENDING': 'pending',
+      'RUNNING': 'running',
+      'SUCCEEDED': 'completed',
+      'FAILED': 'failed'
+    }
+
+    return {
+      taskId,
+      status: statusMap[response.data.output.task_status] || 'pending',
+      result: response.data.output.results?.[0]?.url
+        ? { url: response.data.output.results[0].url }
+        : undefined,
       error: response.data.output.message
     }
   }

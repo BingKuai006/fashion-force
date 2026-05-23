@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Card } from "@/components/ui/card"
 import { X, Trash2, Upload, Users } from "lucide-react"
-import { generateImage, downloadImage, getModels, type ModelCard } from "@/services/api"
+import { generateImage, downloadImage, getModels, upscaleImage as apiUpscaleImage, type ModelCard } from "@/services/api"
 
 const subNavItems = [
   { id: 'clothing', label: '模特换衣', icon: '👕' },
@@ -19,6 +19,7 @@ const subNavItems = [
   { id: 'flat', label: '服装转平铺', icon: '👚' },
   { id: '3d', label: '服装3D', icon: '🎽' },
   { id: 'batch', label: '批量出图', icon: '📋' },
+  { id: 'upscale', label: '图像超分', icon: '📷' },
 ]
 
 interface ImageInfo {
@@ -64,6 +65,12 @@ export default function ImagePage() {
   const [modelLibraryLoading, setModelLibraryLoading] = useState(false)
   const [modelLibraryError, setModelLibraryError] = useState<string | null>(null)
   const [activeModelCategory, setActiveModelCategory] = useState('所有模特')
+  const [upscalePreview, setUpscalePreview] = useState<string | null>(null)
+  const [upscaleFile, setUpscaleFile] = useState<File | null>(null)
+  const [upscaleInfo, setUpscaleInfo] = useState<ImageInfo | null>(null)
+  const [upscaleError, setUpscaleError] = useState<string | null>(null)
+  const [upscaleFactor, setUpscaleFactor] = useState(2)
+  const [upscaleCount, setUpscaleCount] = useState(1)
 
   const modelCategories = ['所有模特', '可爱活泼']
   const filteredModelLibrary = activeModelCategory === '所有模特'
@@ -350,6 +357,49 @@ export default function ImagePage() {
     }
   }
 
+  const handleUpscale = async () => {
+    if (!upscaleFile) {
+      setError('请上传需要超分的图片')
+      return
+    }
+
+    setError(null)
+    setIsGenerating(true)
+    setProgress(0)
+    setResults([])
+
+    const interval = setInterval(() => {
+      setProgress(p => Math.min(p + 2, 90))
+    }, 500)
+
+    try {
+      const response = await apiUpscaleImage({
+        baseImage: upscaleFile,
+        upscaleFactor,
+        n: upscaleCount
+      })
+
+      clearInterval(interval)
+      setProgress(100)
+
+      if (response.images && response.images.length > 0) {
+        setResults(response.images)
+        const infos = await Promise.all(
+          response.images.map((url: string) => validateResultImage(url))
+        )
+        setResultsInfo(infos.map(info => info.info || null))
+      } else {
+        setError('未获取到生成结果')
+      }
+    } catch (err: any) {
+      clearInterval(interval)
+      console.error('[ImagePage] Upscale error:', err)
+      setError(err.response?.data?.error?.message || err.message || '超分失败')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return bytes + ' B'
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB'
@@ -567,8 +617,8 @@ export default function ImagePage() {
           <button
             key={item.id}
             onClick={() => {
-              if (item.id === 'multi') {
-                navigate('/image/multi')
+              if (item.id === 'multi' || item.id === 'upscale') {
+                navigate(item.id === 'multi' ? '/image/multi' : '/image/upscale')
               } else {
                 setActiveSubNav(item.id)
               }
@@ -593,160 +643,194 @@ export default function ImagePage() {
             <h1 className="text-lg font-bold">{subNavItems.find(i => i.id === activeSubNav)?.label}</h1>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
-            <UploadZone
-              label="服装实拍图 *"
-              preview={clothingPreview}
-              imageInfo={clothingInfo}
-              error={clothingError}
-              onChange={(e) => handleFileChange(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
-              onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
-              onDragOver={handleDragOver}
-              onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)}
-            />
+          {activeSubNav === 'upscale' ? (
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
+              <UploadZone
+                label="上传图片 *"
+                preview={upscalePreview}
+                imageInfo={upscaleInfo}
+                error={upscaleError}
+                onChange={(e) => handleFileChange(e, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)}
+                onDrop={(e) => handleDrop(e, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setUpscalePreview, setUpscaleFile, setUpscaleInfo)}
+              />
 
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">请选择分类</Label>
-              {classificationError && (
-                <Alert variant="destructive" className="py-2">
-                  <AlertDescription className="text-sm">{classificationError}</AlertDescription>
-                </Alert>
-              )}
+              <div>
+                <Label className="text-sm font-medium">放大倍数</Label>
+                <Select className="mt-2 h-10" value={upscaleFactor} onChange={(e) => setUpscaleFactor(Number(e.target.value))}>
+                  <option value={1}>1x 保持原尺寸</option>
+                  <option value={2}>2x 放大</option>
+                  <option value={3}>3x 放大</option>
+                  <option value={4}>4x 放大</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">生成数量</Label>
+                <Select className="mt-2 h-10" value={upscaleCount} onChange={(e) => setUpscaleCount(Number(e.target.value))}>
+                  <option value={1}>1 张</option>
+                  <option value={2}>2 张</option>
+                  <option value={4}>4 张</option>
+                </Select>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
+              <UploadZone
+                label="服装实拍图 *"
+                preview={clothingPreview}
+                imageInfo={clothingInfo}
+                error={clothingError}
+                onChange={(e) => handleFileChange(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
+                onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)}
+              />
+
               <div className="space-y-3">
-                <div>
-                  <div className="text-xs text-gray-500 mb-1.5">性别</div>
-                  <div className="flex flex-wrap gap-2">
-                    {genderOptions.map(option => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
-                          selectedGender === option
-                            ? 'bg-blue-50 border-blue-500 text-blue-600'
-                            : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
-                        }`}
-                        onClick={() => { setSelectedGender(option); setClassificationError(null) }}
-                      >
-                        {option}
-                      </button>
-                    ))}
+                <Label className="text-sm font-medium">请选择分类</Label>
+                {classificationError && (
+                  <Alert variant="destructive" className="py-2">
+                    <AlertDescription className="text-sm">{classificationError}</AlertDescription>
+                  </Alert>
+                )}
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-gray-500 mb-1.5">性别</div>
+                    <div className="flex flex-wrap gap-2">
+                      {genderOptions.map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                            selectedGender === option
+                              ? 'bg-blue-50 border-blue-500 text-blue-600'
+                              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                          }`}
+                          onClick={() => { setSelectedGender(option); setClassificationError(null) }}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 mb-1.5">年龄</div>
-                  <div className="flex flex-wrap gap-2">
-                    {ageOptions.map(option => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
-                          selectedAge === option
-                            ? 'bg-blue-50 border-blue-500 text-blue-600'
-                            : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
-                        }`}
-                        onClick={() => { setSelectedAge(option); setClassificationError(null) }}
-                      >
-                        {option}
-                      </button>
-                    ))}
+                  <div>
+                    <div className="text-xs text-gray-500 mb-1.5">年龄</div>
+                    <div className="flex flex-wrap gap-2">
+                      {ageOptions.map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                            selectedAge === option
+                              ? 'bg-blue-50 border-blue-500 text-blue-600'
+                              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                          }`}
+                          onClick={() => { setSelectedAge(option); setClassificationError(null) }}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 mb-1.5">服装类型</div>
-                  <div className="flex flex-wrap gap-2">
-                    {clothingTypeOptions.map(option => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
-                          selectedClothingType === option
-                            ? 'bg-blue-50 border-blue-500 text-blue-600'
-                            : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
-                        }`}
-                        onClick={() => { setSelectedClothingType(option); setClassificationError(null) }}
-                      >
-                        {option}
-                      </button>
-                    ))}
+                  <div>
+                    <div className="text-xs text-gray-500 mb-1.5">服装类型</div>
+                    <div className="flex flex-wrap gap-2">
+                      {clothingTypeOptions.map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                            selectedClothingType === option
+                              ? 'bg-blue-50 border-blue-500 text-blue-600'
+                              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                          }`}
+                          onClick={() => { setSelectedClothingType(option); setClassificationError(null) }}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <UploadZone
-              label="场景参考图 *"
-              preview={scenePreview}
-              imageInfo={sceneInfo}
-              error={sceneError}
-              onChange={(e) => handleFileChange(e, setScenePreview, setSceneFile, setSceneInfo, setSceneError)}
-              onDrop={(e) => handleDrop(e, setScenePreview, setSceneFile, setSceneInfo, setSceneError)}
-              onDragOver={handleDragOver}
-              onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo)}
-            />
-
-            <UploadZone
-              label="模特图 *"
-              preview={modelPreview}
-              imageInfo={modelInfo}
-              error={modelError}
-              onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
-              onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
-              onDragOver={handleDragOver}
-              onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
-              onSelectModel={openModelLibrary}
-            />
-
-            <div>
-              <Label className="text-sm font-medium">提示词（选填）</Label>
-              <Input
-                placeholder="补充描述，最多500字符"
-                className="mt-2 h-10"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                maxLength={500}
+              <UploadZone
+                label="场景参考图 *"
+                preview={scenePreview}
+                imageInfo={sceneInfo}
+                error={sceneError}
+                onChange={(e) => handleFileChange(e, setScenePreview, setSceneFile, setSceneInfo, setSceneError)}
+                onDrop={(e) => handleDrop(e, setScenePreview, setSceneFile, setSceneInfo, setSceneError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo)}
               />
-            </div>
 
-            <div>
-              <Label className="text-sm font-medium">模型选择</Label>
-              <Select className="mt-2 h-10" value={model} onChange={(e) => setModel(e.target.value)}>
-                <option value="qwen-image-2.0">qwen-image-2.0 (DashScope)</option>
-                <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
-                <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
-                <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
-              </Select>
-            </div>
+              <UploadZone
+                label="模特图 *"
+                preview={modelPreview}
+                imageInfo={modelInfo}
+                error={modelError}
+                onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+                onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
+                onSelectModel={openModelLibrary}
+              />
 
-            <div>
-              <Label className="text-sm font-medium">清晰度</Label>
-              <Select className="mt-2 h-10" value={resolution} onChange={(e) => setResolution(e.target.value)}>
-                <option value="720*720">720p (720×720)</option>
-                <option value="1024*1024">1K (1024×1024)</option>
-                <option value="2048*2048">2K (2048×2048)</option>
-                <option value="4096*4096">4K (4096×4096)</option>
-              </Select>
-            </div>
+              <div>
+                <Label className="text-sm font-medium">提示词（选填）</Label>
+                <Input
+                  placeholder="补充描述，最多500字符"
+                  className="mt-2 h-10"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  maxLength={500}
+                />
+              </div>
 
-            <div>
-              <Label className="text-sm font-medium">尺寸比例</Label>
-              <Select className="mt-2 h-10" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
-                <option value="1:1">1:1 (方形)</option>
-                <option value="4:3">4:3 (横图)</option>
-                <option value="3:4">3:4 (竖图)</option>
-                <option value="16:9">16:9 (宽屏)</option>
-                <option value="9:16">9:16 (竖屏)</option>
-              </Select>
-            </div>
+              <div>
+                <Label className="text-sm font-medium">模型选择</Label>
+                <Select className="mt-2 h-10" value={model} onChange={(e) => setModel(e.target.value)}>
+                  <option value="qwen-image-2.0">qwen-image-2.0 (DashScope)</option>
+                  <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
+                  <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
+                  <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+                </Select>
+              </div>
 
-            <div>
-              <Label className="text-sm font-medium">生成数量</Label>
-              <Select className="mt-2 h-10" value={count} onChange={(e) => setCount(Number(e.target.value))}>
-                <option value={1}>1 张</option>
-                <option value={2}>2 张</option>
-                <option value={4}>4 张</option>
-              </Select>
+              <div>
+                <Label className="text-sm font-medium">清晰度</Label>
+                <Select className="mt-2 h-10" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+                  <option value="720*720">720p (720×720)</option>
+                  <option value="1024*1024">1K (1024×1024)</option>
+                  <option value="2048*2048">2K (2048×2048)</option>
+                  <option value="4096*4096">4K (4096×4096)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">尺寸比例</Label>
+                <Select className="mt-2 h-10" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
+                  <option value="1:1">1:1 (方形)</option>
+                  <option value="4:3">4:3 (横图)</option>
+                  <option value="3:4">3:4 (竖图)</option>
+                  <option value="16:9">16:9 (宽屏)</option>
+                  <option value="9:16">9:16 (竖屏)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">生成数量</Label>
+                <Select className="mt-2 h-10" value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                  <option value={1}>1 张</option>
+                  <option value={2}>2 张</option>
+                  <option value={4}>4 张</option>
+                </Select>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* 底部生成按钮 */}
           <div className="p-5 border-t border-gray-100 flex-shrink-0">
@@ -759,9 +843,9 @@ export default function ImagePage() {
             <Button
               className="w-full h-11 text-base font-medium bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600"
               disabled={isGenerating}
-              onClick={handleGenerate}
+              onClick={activeSubNav === 'upscale' ? handleUpscale : handleGenerate}
             >
-              {isGenerating ? `生成中... ${Math.round(progress)}%` : '开始生成'}
+              {isGenerating ? `处理中... ${Math.round(progress)}%` : activeSubNav === 'upscale' ? '开始超分' : '开始生成'}
             </Button>
           </div>
         </div>
