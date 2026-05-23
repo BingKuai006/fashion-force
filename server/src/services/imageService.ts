@@ -18,6 +18,22 @@ export interface GenerateImageParams {
   clothingType?: string
 }
 
+export interface GenerateMultiImageParams {
+  clothingImages: Express.Multer.File[]
+  sceneImage: Express.Multer.File
+  modelImage: Express.Multer.File
+  prompt: string
+  resolution: string
+  aspectRatio: string
+  count: number
+  model?: string
+  gender?: string
+  age?: string
+  clothingType?: string
+  outfitStructure?: string
+  clothingTypes?: string[]
+}
+
 export interface ImageResult {
   images: string[]
 }
@@ -127,4 +143,100 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
   return { images: result }
 }
 
-export const imageService = { generateImage }
+export async function generateMultiImage(params: GenerateMultiImageParams): Promise<ImageResult> {
+  let effectiveProvider = config.image.provider
+  let effectiveModel = config.image.model
+
+  if (params.model) {
+    if (params.model === 'gpt-image-2-all') {
+      effectiveProvider = 'apiyi'
+      effectiveModel = 'gpt-image-2-all'
+    } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+      effectiveProvider = 'dashscope'
+      effectiveModel = params.model
+    }
+  }
+
+  // 根据 outfitStructure 推导服装类型（备用）
+  const outfitStructureMap: Record<string, string[]> = {
+    '上装和下装': ['上装', '下装'],
+    '内搭和外套': ['内搭', '外套'],
+    '3件搭配': ['内搭（上装）', '外套（上装）', '下装']
+  }
+  const inferredClothingTypes = params.outfitStructure
+    ? (outfitStructureMap[params.outfitStructure] || [])
+    : []
+
+  // 优先使用传入的 clothingTypes，否则使用推导值
+  const clothingTypes = params.clothingTypes && params.clothingTypes.length > 0
+    ? params.clothingTypes
+    : inferredClothingTypes
+
+  console.log('=========================================')
+  console.log(`📸 开始生成多件换衣图片`)
+  console.log(`📍 Provider: ${effectiveProvider}`)
+  console.log(`📍 Model: ${effectiveModel}`)
+  console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`)
+  console.log(`📍 数量: ${params.count}`)
+  console.log(`📍 服装数量: ${params.clothingImages.length}`)
+  console.log(`📍 搭配结构: ${params.outfitStructure || '未指定'}`)
+  console.log(`📍 服装类型: ${clothingTypes.join(', ')}`)
+  console.log('=========================================')
+
+  const imageProvider = getProvider(effectiveProvider)
+  const { width, height } = getTargetDimensions(params.resolution, params.aspectRatio)
+
+  // 构建搭配描述（用于提示词）
+  const outfitDescription = clothingTypes.length > 0
+    ? `请将 ${clothingTypes.join('和')} 穿戴在模特身上，保持搭配协调。`
+    : ''
+
+  const prompt = buildClothingSwapPrompt({
+    userPrompt: `${outfitDescription} ${params.prompt || ''}`.trim(),
+    aspectRatio: params.aspectRatio,
+    resolution: params.resolution,
+    gender: params.gender,
+    age: params.age,
+    clothingType: params.clothingType
+  })
+  console.log(`📝 提示词内容:\n${prompt}`)
+
+  const clothingBases = params.clothingImages.map(f => fileToBase64(f))
+  const images: Record<string, string> = {
+    scene: fileToBase64(params.sceneImage),
+    model: fileToBase64(params.modelImage)
+  }
+  const imageOrder = ['model']
+
+  params.clothingImages.forEach((_, index) => {
+    images[`clothing${index}`] = clothingBases[index]
+    imageOrder.push(`clothing${index}`)
+  })
+  imageOrder.push('scene')
+
+  console.log(`🖼️ 传给模型的图片顺序: ${imageOrder.join(' → ')}`)
+  console.log(`   1. 模特 (${params.modelImage.originalname})`)
+  params.clothingImages.forEach((f, i) => {
+    const clothingType = clothingTypes[i] || `服装${i + 1}`
+    console.log(`   ${i + 2}. ${clothingType} (${f.originalname})`)
+  })
+  console.log(`   ${params.clothingImages.length + 2}. 场景 (${params.sceneImage.originalname})`)
+
+  console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
+  const result = await imageProvider.generateImage!({
+    model: effectiveModel,
+    prompt,
+    negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+    width,
+    height,
+    count: params.count,
+    images,
+    imageOrder
+  })
+
+  console.log(`✅ 生成成功，共 ${result.length} 张图片`)
+
+  return { images: result }
+}
+
+export const imageService = { generateImage, generateMultiImage }

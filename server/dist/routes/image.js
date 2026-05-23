@@ -56,4 +56,81 @@ router.post('/clothe-change', imageUpload.fields([
         concurrency.release(req, 'image');
     }
 });
+// POST /api/image/multi-clothe-change - 多件换衣功能
+router.post('/multi-clothe-change', imageUpload.fields([
+    { name: 'clothingImages', maxCount: 10 },
+    { name: 'sceneImage', maxCount: 1 },
+    { name: 'modelImage', maxCount: 1 },
+]), async (req, res, next) => {
+    const allowed = concurrency.acquire(req, 'image');
+    if (!allowed) {
+        return res.status(429).json({
+            error: {
+                code: 'CONCURRENCY_LIMIT',
+                message: '您当前有正在处理的任务，请稍后再试'
+            }
+        });
+    }
+    try {
+        console.log('[Image] POST /multi-clothe-change called');
+        const files = req.files;
+        const { prompt, resolution, aspectRatio, count, model, gender, age, clothingType, outfitStructure, clothingTypes } = req.body;
+        // 解析 clothingTypes
+        let parsedClothingTypes;
+        if (clothingTypes) {
+            try {
+                parsedClothingTypes = JSON.parse(clothingTypes);
+            }
+            catch {
+                parsedClothingTypes = undefined;
+            }
+        }
+        const outfitStructureMap = {
+            '上装和下装': 2,
+            '内搭和外套': 2,
+            '3件搭配': 3
+        };
+        const requiredClothingCount = outfitStructure ? (outfitStructureMap[outfitStructure] || 2) : 2;
+        if (!files.clothingImages?.length || files.clothingImages.length < requiredClothingCount) {
+            return res.status(400).json({
+                error: {
+                    code: 'MISSING_REQUIRED_FIELDS',
+                    message: `请上传${outfitStructure || '多件换衣'}所需的所有服装图片（至少${requiredClothingCount}件）`,
+                    details: {}
+                }
+            });
+        }
+        if (!files.sceneImage?.[0] || !files.modelImage?.[0]) {
+            return res.status(400).json({
+                error: {
+                    code: 'MISSING_REQUIRED_FIELDS',
+                    message: '缺少必填图片字段：场景参考图、模特图',
+                    details: {}
+                }
+            });
+        }
+        const result = await imageService.generateMultiImage({
+            clothingImages: files.clothingImages,
+            sceneImage: files.sceneImage[0],
+            modelImage: files.modelImage[0],
+            prompt: prompt || '',
+            resolution,
+            aspectRatio: aspectRatio || '16:9',
+            count: parseInt(count) || 1,
+            model,
+            gender,
+            age,
+            clothingType,
+            outfitStructure,
+            clothingTypes: parsedClothingTypes,
+        });
+        res.json(result);
+    }
+    catch (error) {
+        next(error);
+    }
+    finally {
+        concurrency.release(req, 'image');
+    }
+});
 export default router;

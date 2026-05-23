@@ -1,4 +1,5 @@
 import { useState, useRef } from "react"
+import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
@@ -51,6 +52,7 @@ export default function ImagePage() {
   const [aspectRatio, setAspectRatio] = useState("3:4")
   const [count, setCount] = useState(1)
   const [activeSubNav, setActiveSubNav] = useState('clothing')
+  const navigate = useNavigate()
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [previewScale, setPreviewScale] = useState(1)
   const [isDragging, setIsDragging] = useState(false)
@@ -564,7 +566,13 @@ export default function ImagePage() {
         {subNavItems.map((item) => (
           <button
             key={item.id}
-            onClick={() => setActiveSubNav(item.id)}
+            onClick={() => {
+              if (item.id === 'multi') {
+                navigate('/image/multi')
+              } else {
+                setActiveSubNav(item.id)
+              }
+            }}
             className={`flex flex-col items-center py-3 px-2 text-xs transition-colors ${
               activeSubNav === item.id
                 ? 'bg-blue-50 text-blue-600 border-r-2 border-blue-500'
@@ -582,7 +590,7 @@ export default function ImagePage() {
         {/* 左侧：表单上传区域 */}
         <div className="w-1/3 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 h-full">
           <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
-            <h1 className="text-lg font-bold">制作图片 - {subNavItems.find(i => i.id === activeSubNav)?.label}</h1>
+            <h1 className="text-lg font-bold">{subNavItems.find(i => i.id === activeSubNav)?.label}</h1>
           </div>
 
           <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">

@@ -79,6 +79,48 @@ export async function generateImage(params: {
   return response.data
 }
 
+// 图片生成 - 多件换衣
+export async function generateMultiImage(params: {
+  clothingImages: File[]
+  sceneImage: File
+  modelImage: File
+  prompt?: string
+  resolution?: string
+  aspectRatio?: string
+  count?: number
+  model?: string
+  gender?: string
+  age?: string
+  clothingType?: string
+  outfitStructure?: string
+  clothingTypes?: string[]
+}) {
+  const formData = new FormData()
+  params.clothingImages.forEach((file) => {
+    formData.append('clothingImages', file)
+  })
+  formData.append('sceneImage', params.sceneImage)
+  formData.append('modelImage', params.modelImage)
+  if (params.prompt) formData.append('prompt', params.prompt)
+  if (params.resolution) formData.append('resolution', params.resolution)
+  if (params.aspectRatio) formData.append('aspectRatio', params.aspectRatio)
+  if (params.count) formData.append('count', String(params.count))
+  if (params.model) formData.append('model', params.model)
+  if (params.gender) formData.append('gender', params.gender)
+  if (params.age) formData.append('age', params.age)
+  if (params.clothingType) formData.append('clothingType', params.clothingType)
+  if (params.outfitStructure) formData.append('outfitStructure', params.outfitStructure)
+  if (params.clothingTypes && params.clothingTypes.length > 0) {
+    formData.append('clothingTypes', JSON.stringify(params.clothingTypes))
+  }
+
+  const response = await axios.post(`${API_BASE}/image/multi-clothe-change`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
+  })
+  return response.data
+}
+
 // 视频生成 - 克隆动作
 export async function generateVideo(params: {
   modelImage: File

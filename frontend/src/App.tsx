@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import HomePage from './pages/HomePage'
 import ImagePage from './pages/ImagePage'
+import MultiClothingPage from './pages/MultiClothingPage'
 import VideoPage from './pages/VideoPage'
 import TextPage from './pages/TextPage'
 
@@ -53,6 +54,7 @@ function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/image" element={<ImagePage />} />
+          <Route path="/image/multi" element={<MultiClothingPage />} />
           <Route path="/video" element={<VideoPage />} />
           <Route path="/text" element={<TextPage />} />
         </Routes>
