@@ -3,6 +3,7 @@ import HomePage from './pages/HomePage'
 import ImagePage from './pages/ImagePage'
 import MultiClothingPage from './pages/MultiClothingPage'
 import UpscalePage from './pages/UpscalePage'
+import PoseChangePage from './pages/PoseChangePage'
 import VideoPage from './pages/VideoPage'
 import TextPage from './pages/TextPage'
 
@@ -57,6 +58,7 @@ function App() {
           <Route path="/image" element={<ImagePage />} />
           <Route path="/image/multi" element={<MultiClothingPage />} />
           <Route path="/image/upscale" element={<UpscalePage />} />
+          <Route path="/image/pose" element={<PoseChangePage />} />
           <Route path="/video" element={<VideoPage />} />
           <Route path="/text" element={<TextPage />} />
         </Routes>

@@ -1,7 +1,7 @@
 import fs from 'fs'
 import { config } from '../config/index.js'
 import { getProvider } from '../providers/factory.js'
-import { buildClothingSwapPrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js'
+import { buildClothingSwapPrompt, buildPoseChangePrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js'
 
 // ========== 类型定义（保持原接口不变，向后兼容） ==========
 export interface GenerateImageParams {
@@ -101,7 +101,68 @@ export async function upscaleImage(params: UpscaleImageParams): Promise<ImageRes
   return result
 }
 
-export const imageService = { generateImage, generateMultiImage, upscaleImage }
+export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose }
+
+// ========== 同款换姿势 ==========
+export interface ChangePoseParams {
+  modelImage: Express.Multer.File
+  prompt: string
+  resolution?: string
+  aspectRatio?: string
+  count?: number
+  model?: string
+}
+
+export async function changePose(params: ChangePoseParams): Promise<ImageResult> {
+  let effectiveProvider = config.image.provider
+  let effectiveModel = config.image.model
+
+  if (params.model) {
+    if (params.model === 'gpt-image-2-all') {
+      effectiveProvider = 'apiyi'
+      effectiveModel = 'gpt-image-2-all'
+    } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+      effectiveProvider = 'dashscope'
+      effectiveModel = params.model
+    }
+  }
+
+  console.log('=========================================')
+  console.log(`📸 开始同款换姿势`)
+  console.log(`📍 Provider: ${effectiveProvider}`)
+  console.log(`📍 Model: ${effectiveModel}`)
+  console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`)
+  console.log(`📍 数量: ${params.count}`)
+  console.log('=========================================')
+
+  const imageProvider = getProvider(effectiveProvider)
+  const { width, height } = getTargetDimensions(params.resolution || '1024*1024', params.aspectRatio || '3:4')
+
+  // 构建姿势变换提示词
+  const posePrompt = buildPoseChangePrompt(params.prompt)
+  console.log(`📝 提示词内容:\n${posePrompt}`)
+
+  const images = {
+    model: fileToBase64(params.modelImage)
+  }
+
+  console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname})`)
+
+  console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
+  const result = await imageProvider.generateImage!({
+    model: effectiveModel,
+    prompt: posePrompt,
+    negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+    width,
+    height,
+    count: params.count || 1,
+    images,
+    imageOrder: ['model']
+  })
+
+  console.log(`✅ 生成成功，共 ${result.length} 张图片`)
+  return { images: result }
+}
 
 /**
  * 计算目标尺寸：宽度、高度

@@ -9,18 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Card } from "@/components/ui/card"
 import { X, Trash2, Upload, Users } from "lucide-react"
 import { generateImage, downloadImage, getModels, upscaleImage as apiUpscaleImage, type ModelCard } from "@/services/api"
-import SideNav, { type NavItem } from "@/components/layout/SideNav"
-
-const subNavItems: NavItem[] = [
-  { id: 'clothing', label: '模特换衣', icon: '👕' },
-  { id: 'multi', label: '多件换衣', icon: '👔', path: '/image/multi' },
-  { id: 'double', label: '双人换衣', icon: '👫' },
-  { id: 'set', label: '套图', icon: '📦' },
-  { id: 'flat', label: '服装转平铺', icon: '👚' },
-  { id: '3d', label: '服装3D', icon: '🎽' },
-  { id: 'batch', label: '批量出图', icon: '📋' },
-  { id: 'upscale', label: '图像超分', icon: '📷', path: '/image/upscale' },
-]
+import SideNav from "@/components/layout/SideNav"
+import { imageSubNavItems } from "@/shared/sideNavConfig"
 
 interface ImageInfo {
   width: number
@@ -611,14 +601,14 @@ export default function ImagePage() {
         </DialogContent>
       </Dialog>
 
-      <SideNav items={subNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
+      <SideNav items={imageSubNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
 
       {/* 主内容区域 - 左右两大模块 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 左侧：表单上传区域 */}
         <div className="w-1/3 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
           <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
-            <h1 className="text-lg font-bold">{subNavItems.find(i => i.id === activeSubNav)?.label}</h1>
+            <h1 className="text-lg font-bold">{imageSubNavItems.find(i => i.id === activeSubNav)?.label}</h1>
           </div>
 
           {activeSubNav === 'upscale' ? (

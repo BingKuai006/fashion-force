@@ -187,4 +187,49 @@ router.post('/upscale', imageUpload.single('baseImage'), async (req, res, next) 
   }
 });
 
+// POST /api/image/pose-change - 同款换姿势
+router.post('/pose-change', imageUpload.single('modelImage'), async (req, res, next) => {
+  const allowed = concurrency.acquire(req, 'image')
+  if (!allowed) {
+    return res.status(429).json({
+      error: {
+        code: 'CONCURRENCY_LIMIT',
+        message: '您当前有正在处理的任务，请稍后再试'
+      }
+    });
+  }
+
+  try {
+    console.log('[Image] POST /pose-change called')
+
+    const file = req.file as Express.Multer.File
+    const { prompt, resolution, aspectRatio, count, model } = req.body
+
+    if (!file) {
+      return res.status(400).json({
+        error: {
+          code: 'MISSING_REQUIRED_FIELDS',
+          message: '缺少必填图片字段：modelImage',
+          details: {}
+        }
+      });
+    }
+
+    const result = await imageService.changePose({
+      modelImage: file,
+      prompt: prompt || '',
+      resolution,
+      aspectRatio: aspectRatio || '3:4',
+      count: count ? parseInt(count) : 1,
+      model,
+    })
+
+    res.json(result)
+  } catch (error) {
+    next(error)
+  } finally {
+    concurrency.release(req, 'image')
+  }
+});
+
 export default router;

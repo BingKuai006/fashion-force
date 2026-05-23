@@ -7,18 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card } from "@/components/ui/card"
 import { Trash2, Upload } from "lucide-react"
 import { upscaleImage as apiUpscaleImage, downloadImage } from "@/services/api"
-import SideNav, { type NavItem } from "@/components/layout/SideNav"
-
-const subNavItems: NavItem[] = [
-  { id: 'clothing', label: '模特换衣', icon: '👕', path: '/image' },
-  { id: 'multi', label: '多件换衣', icon: '👔', path: '/image/multi' },
-  { id: 'double', label: '双人换衣', icon: '👫' },
-  { id: 'set', label: '套图', icon: '📦' },
-  { id: 'flat', label: '服装转平铺', icon: '👚' },
-  { id: '3d', label: '服装3D', icon: '🎽' },
-  { id: 'batch', label: '批量出图', icon: '📋' },
-  { id: 'upscale', label: '图像超分', icon: '📷' },
-]
+import SideNav from "@/components/layout/SideNav"
+import { imageSubNavItems } from "@/shared/sideNavConfig"
 
 interface ImageInfo {
   width: number
@@ -198,7 +188,7 @@ export default function UpscalePage() {
 
   return (
     <div className="h-[calc(100vh-64px)] flex bg-gray-50 overflow-hidden">
-      <SideNav items={subNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
+      <SideNav items={imageSubNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
 
       {/* 主内容区域 */}
       <div className="flex-1 flex overflow-hidden">

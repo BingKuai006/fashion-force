@@ -182,3 +182,27 @@ export async function upscaleImage(params: {
   })
   return response.data
 }
+
+// 同款换姿势
+export async function changePose(params: {
+  modelImage: File
+  prompt?: string
+  resolution?: string
+  aspectRatio?: string
+  count?: number
+  model?: string
+}) {
+  const formData = new FormData()
+  formData.append('modelImage', params.modelImage)
+  if (params.prompt) formData.append('prompt', params.prompt)
+  if (params.resolution) formData.append('resolution', params.resolution)
+  if (params.aspectRatio) formData.append('aspectRatio', params.aspectRatio)
+  if (params.count) formData.append('count', String(params.count))
+  if (params.model) formData.append('model', params.model)
+
+  const response = await axios.post(`${API_BASE}/image/pose-change`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
+  })
+  return response.data
+}
