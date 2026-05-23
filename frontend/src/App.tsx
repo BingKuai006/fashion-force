@@ -56,6 +56,7 @@ function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/image" element={<ImagePage />} />
+          <Route path="/image/color" element={<ImagePage />} />
           <Route path="/image/multi" element={<MultiClothingPage />} />
           <Route path="/image/upscale" element={<UpscalePage />} />
           <Route path="/image/pose" element={<PoseChangePage />} />

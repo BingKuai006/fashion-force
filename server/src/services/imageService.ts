@@ -101,7 +101,70 @@ export async function upscaleImage(params: UpscaleImageParams): Promise<ImageRes
   return result
 }
 
-export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose }
+export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose, changeColor }
+
+// ========== 同款换色 ==========
+export interface ChangeColorParams {
+  clothingImage: Express.Multer.File
+  modelImage: Express.Multer.File
+  prompt: string
+  resolution?: string
+  aspectRatio?: string
+  count?: number
+  model?: string
+}
+
+export async function changeColor(params: ChangeColorParams): Promise<ImageResult> {
+  let effectiveProvider = config.image.provider
+  let effectiveModel = params.model || config.image.model
+
+  if (params.model) {
+    if (params.model === 'gpt-image-2-all') {
+      effectiveProvider = 'apiyi'
+      effectiveModel = 'gpt-image-2-all'
+    } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+      effectiveProvider = 'dashscope'
+      effectiveModel = params.model
+    }
+  }
+
+  console.log('=========================================')
+  console.log(`🎨 开始同款换色`)
+  console.log(`📍 Provider: ${effectiveProvider}`)
+  console.log(`📍 Model: ${effectiveModel}`)
+  console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`)
+  console.log(`📍 数量: ${params.count}`)
+  console.log('=========================================')
+
+  const imageProvider = getProvider(effectiveProvider)
+  const { width, height } = getTargetDimensions(params.resolution || '1024*1024', params.aspectRatio || '3:4')
+
+  const colorPrompt = `Keep the model pose, facial features, background, and clothing style exactly the same as in the reference image. Replace the clothing colors and patterns with the colors and patterns from the clothing reference image. Maintain the same lighting and shadows.`
+  const finalPrompt = params.prompt ? `${colorPrompt}\n\nAdditional instructions: ${params.prompt}` : colorPrompt
+  console.log(`📝 提示词内容:\n${finalPrompt}`)
+
+  const images = {
+    model: fileToBase64(params.modelImage),
+    clothing: fileToBase64(params.clothingImage)
+  }
+
+  console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname}), 衣服实拍 (${params.clothingImage.originalname})`)
+
+  console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
+  const result = await imageProvider.generateImage!({
+    model: effectiveModel,
+    prompt: finalPrompt,
+    negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+    width,
+    height,
+    count: params.count || 1,
+    images,
+    imageOrder: ['model', 'clothing']
+  })
+
+  console.log(`✅ 生成成功，共 ${result.length} 张图片`)
+  return { images: result }
+}
 
 // ========== 同款换姿势 ==========
 export interface ChangePoseParams {

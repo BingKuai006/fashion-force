@@ -232,4 +232,53 @@ router.post('/pose-change', imageUpload.single('modelImage'), async (req, res, n
   }
 });
 
+// POST /api/image/color-change - 同款换色
+router.post('/color-change', imageUpload.fields([
+  { name: 'clothingImage', maxCount: 1 },
+  { name: 'modelImage', maxCount: 1 },
+]), async (req, res, next) => {
+  const allowed = concurrency.acquire(req, 'image')
+  if (!allowed) {
+    return res.status(429).json({
+      error: {
+        code: 'CONCURRENCY_LIMIT',
+        message: '您当前有正在处理的任务，请稍后再试'
+      }
+    });
+  }
+
+  try {
+    console.log('[Image] POST /color-change called')
+
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] }
+    const { prompt, resolution, aspectRatio, count, model } = req.body
+
+    if (!files.clothingImage?.[0] || !files.modelImage?.[0]) {
+      return res.status(400).json({
+        error: {
+          code: 'MISSING_REQUIRED_FIELDS',
+          message: '缺少必填图片字段：衣服实拍图、模特图',
+          details: {}
+        }
+      });
+    }
+
+    const result = await imageService.changeColor({
+      clothingImage: files.clothingImage[0],
+      modelImage: files.modelImage[0],
+      prompt: prompt || '',
+      resolution,
+      aspectRatio: aspectRatio || '3:4',
+      count: count ? parseInt(count) : 1,
+      model,
+    })
+
+    res.json(result)
+  } catch (error) {
+    next(error)
+  } finally {
+    concurrency.release(req, 'image')
+  }
+});
+
 export default router;

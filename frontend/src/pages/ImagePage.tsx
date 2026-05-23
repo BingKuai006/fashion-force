@@ -1,4 +1,5 @@
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
+import { useLocation } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
@@ -8,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Card } from "@/components/ui/card"
 import { X, Trash2, Upload, Users } from "lucide-react"
-import { generateImage, downloadImage, getModels, upscaleImage as apiUpscaleImage, type ModelCard } from "@/services/api"
+import { generateImage, downloadImage, getModels, upscaleImage as apiUpscaleImage, changeColor, type ModelCard } from "@/services/api"
 import SideNav from "@/components/layout/SideNav"
 import { imageSubNavItems } from "@/shared/sideNavConfig"
 
@@ -60,6 +61,16 @@ export default function ImagePage() {
   const [upscaleError, setUpscaleError] = useState<string | null>(null)
   const [upscaleFactor, setUpscaleFactor] = useState(2)
   const [upscaleCount, setUpscaleCount] = useState(1)
+
+  const location = useLocation()
+
+  // 根据URL路径设置activeSubNav
+  useEffect(() => {
+    const path = location.pathname
+    if (path === '/image/color') {
+      setActiveSubNav('color')
+    }
+  }, [location])
 
   const modelCategories = ['所有模特', '可爱活泼']
   const filteredModelLibrary = activeModelCategory === '所有模特'
@@ -389,6 +400,53 @@ export default function ImagePage() {
     }
   }
 
+  const handleColor = async () => {
+    if (!clothingFile || !modelFile) {
+      setError('请上传衣服实拍图和模特图')
+      return
+    }
+
+    setError(null)
+    setIsGenerating(true)
+    setProgress(0)
+    setResults([])
+
+    const interval = setInterval(() => {
+      setProgress(p => Math.min(p + 2, 90))
+    }, 500)
+
+    try {
+      const response = await changeColor({
+        clothingImage: clothingFile,
+        modelImage: modelFile,
+        prompt,
+        resolution,
+        aspectRatio,
+        count,
+        model,
+      })
+
+      clearInterval(interval)
+      setProgress(100)
+
+      if (response.images && response.images.length > 0) {
+        setResults(response.images)
+        const infos = await Promise.all(
+          response.images.map((url: string) => validateResultImage(url))
+        )
+        setResultsInfo(infos.map(info => info.info || null))
+      } else {
+        setError('未获取到生成结果')
+      }
+    } catch (err: any) {
+      clearInterval(interval)
+      console.error('[ImagePage] Color error:', err)
+      setError(err.response?.data?.error?.message || err.message || '生成失败')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return bytes + ' B'
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB'
@@ -643,6 +701,81 @@ export default function ImagePage() {
                 </Select>
               </div>
             </div>
+          ) : activeSubNav === 'color' ? (
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
+              <UploadZone
+                label="衣服实拍图 *"
+                preview={clothingPreview}
+                imageInfo={clothingInfo}
+                error={clothingError}
+                onChange={(e) => handleFileChange(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
+                onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)}
+              />
+
+              <UploadZone
+                label="模特图 *"
+                preview={modelPreview}
+                imageInfo={modelInfo}
+                error={modelError}
+                onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+                onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
+                onSelectModel={openModelLibrary}
+              />
+
+              <div>
+                <Label className="text-sm font-medium">提示词（选填）</Label>
+                <Input
+                  placeholder="补充描述，最多500字符"
+                  className="mt-2 h-10"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  maxLength={500}
+                />
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">模型选择</Label>
+                <Select className="mt-2 h-10" value={model} onChange={(e) => setModel(e.target.value)}>
+                  <option value="qwen-image-2.0">qwen-image-2.0 (DashScope)</option>
+                  <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
+                  <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
+                  <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">清晰度</Label>
+                <Select className="mt-2 h-10" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+                  <option value="720*720">720p (720×720)</option>
+                  <option value="1024*1024">1K (1024×1024)</option>
+                  <option value="2048*2048">2K (2048×2048)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">尺寸比例</Label>
+                <Select className="mt-2 h-10" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
+                  <option value="1:1">1:1 (方形)</option>
+                  <option value="4:3">4:3 (横图)</option>
+                  <option value="3:4">3:4 (竖图)</option>
+                  <option value="16:9">16:9 (宽屏)</option>
+                  <option value="9:16">9:16 (竖屏)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">生成数量</Label>
+                <Select className="mt-2 h-10" value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                  <option value={1}>1 张</option>
+                  <option value={2}>2 张</option>
+                  <option value={4}>4 张</option>
+                </Select>
+              </div>
+            </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
               <UploadZone
@@ -811,9 +944,9 @@ export default function ImagePage() {
             <Button
               className="w-full h-11 text-base font-medium bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600"
               disabled={isGenerating}
-              onClick={activeSubNav === 'upscale' ? handleUpscale : handleGenerate}
+              onClick={activeSubNav === 'upscale' ? handleUpscale : activeSubNav === 'color' ? handleColor : handleGenerate}
             >
-              {isGenerating ? `处理中... ${Math.round(progress)}%` : activeSubNav === 'upscale' ? '开始超分' : '开始生成'}
+              {isGenerating ? `处理中... ${Math.round(progress)}%` : activeSubNav === 'upscale' ? '开始超分' : activeSubNav === 'color' ? '开始生成' : '开始生成'}
             </Button>
           </div>
         </div>
