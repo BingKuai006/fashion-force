@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
@@ -8,10 +7,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card } from "@/components/ui/card"
 import { Trash2, Upload } from "lucide-react"
 import { upscaleImage as apiUpscaleImage, downloadImage } from "@/services/api"
+import SideNav, { type NavItem } from "@/components/layout/SideNav"
 
-const subNavItems = [
-  { id: 'clothing', label: '模特换衣', icon: '👕' },
-  { id: 'multi', label: '多件换衣', icon: '👔' },
+const subNavItems: NavItem[] = [
+  { id: 'clothing', label: '模特换衣', icon: '👕', path: '/image' },
+  { id: 'multi', label: '多件换衣', icon: '👔', path: '/image/multi' },
   { id: 'double', label: '双人换衣', icon: '👫' },
   { id: 'set', label: '套图', icon: '📦' },
   { id: 'flat', label: '服装转平铺', icon: '👚' },
@@ -43,7 +43,6 @@ export default function UpscalePage() {
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [imageOffset, setImageOffset] = useState({ x: 0, y: 0 })
-  const navigate = useNavigate()
   const [activeSubNav, setActiveSubNav] = useState('upscale')
 
   const formatFileSize = (bytes: number): string => {
@@ -190,35 +189,15 @@ export default function UpscalePage() {
 
   return (
     <div className="h-[calc(100vh-64px)] flex bg-gray-50 overflow-hidden">
-      {/* 左侧功能导航栏 */}
-      <div className="w-20 bg-white border-r border-gray-200 flex flex-col py-4 flex-shrink-0">
-        {subNavItems.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => {
-              if (item.id === 'multi' || item.id === 'upscale') {
-                navigate(item.id === 'multi' ? '/image/multi' : '/image/upscale')
-              } else {
-                setActiveSubNav(item.id)
-              }
-            }}
-            className={`flex flex-col items-center py-3 px-2 text-xs transition-colors ${
-              activeSubNav === item.id
-                ? 'bg-blue-50 text-blue-600 border-r-2 border-blue-500'
-                : 'text-gray-600 hover:bg-gray-50'
-            }`}
-          >
-            <span className="text-xl mb-1">{item.icon}</span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
+      <SideNav items={subNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
 
-      {/* 左侧：表单上传区域 */}
-      <div className="w-1/3 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 h-full">
-        <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
-          <h1 className="text-lg font-bold">图像超分</h1>
-        </div>
+      {/* 主内容区域 */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* 左侧：表单上传区域 */}
+        <div className="w-1/3 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
+          <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
+            <h1 className="text-lg font-bold">图像超分</h1>
+          </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
           {/* 图片上传 */}
@@ -412,6 +391,7 @@ export default function UpscalePage() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   )

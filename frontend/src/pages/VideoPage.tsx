@@ -5,8 +5,9 @@ import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { generateVideo } from "@/services/api"
+import SideNav, { type NavItem } from "@/components/layout/SideNav"
 
-const subNavItems = [
+const subNavItems: NavItem[] = [
   { id: 'motion', label: '动作克隆', icon: '🎬' },
   { id: 'face', label: '换脸视频', icon: '😊' },
   { id: 'style', label: '风格迁移', icon: '🎨' },
@@ -367,23 +368,7 @@ export default function VideoPage() {
 
   return (
     <div className="h-[calc(100vh-64px)] flex bg-[#fafafa]">
-      {/* 左侧功能导航栏 */}
-      <div className="w-20 bg-white border-r border-gray-100 flex flex-col py-5 flex-shrink-0">
-        {subNavItems.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setActiveSubNav(item.id)}
-            className={`flex flex-col items-center py-4 px-2 text-xs transition-all duration-200 ${
-              activeSubNav === item.id
-                ? 'bg-[#f8f5ff] text-[#863bff] border-r-3 border-[#863bff] font-medium'
-                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
-            }`}
-          >
-            <span className="text-2xl mb-1.5">{item.icon}</span>
-            <span className="leading-tight">{item.label}</span>
-          </button>
-        ))}
-      </div>
+      <SideNav items={subNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
 
       {/* 主内容区域 - 左右两大模块 */}
       <div className="flex-1 flex overflow-hidden">
