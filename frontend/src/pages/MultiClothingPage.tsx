@@ -1343,11 +1343,11 @@ export default function MultiClothingPage() {
                 )}
 
                 {(results.length >= 1) && (
-                  <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(256px, 1fr))' }}>
+                  <div className="flex flex-wrap justify-start gap-4">
                     {results.map((url, i) => (
                       <Card
                         key={i}
-                        className="overflow-hidden cursor-zoom-in hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                        className="w-64 overflow-hidden cursor-zoom-in hover:-translate-y-0.5 hover:shadow-lg transition-all border-none"
                         onClick={() => setPreviewImage(url)}
                       >
                         <div className="bg-gray-50 overflow-hidden">
