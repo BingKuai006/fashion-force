@@ -5,6 +5,7 @@ import MultiClothingPage from './pages/MultiClothingPage'
 import UpscalePage from './pages/UpscalePage'
 import PoseChangePage from './pages/PoseChangePage'
 import VideoPage from './pages/VideoPage'
+import ClothingMotionPage from './pages/ClothingMotionPage'
 import TextPage from './pages/TextPage'
 
 function Navigation() {
@@ -61,6 +62,7 @@ function App() {
           <Route path="/image/upscale" element={<UpscalePage />} />
           <Route path="/image/pose" element={<PoseChangePage />} />
           <Route path="/video" element={<VideoPage />} />
+          <Route path="/video/clothing-motion" element={<ClothingMotionPage />} />
           <Route path="/text" element={<TextPage />} />
         </Routes>
       </div>

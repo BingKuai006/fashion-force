@@ -10,6 +10,7 @@ import SideNav, { type NavItem } from "@/components/layout/SideNav"
 const subNavItems: NavItem[] = [
   { id: 'motion', label: '动作克隆', icon: '🎬' },
   { id: 'animate', label: '照片动起来', icon: '💃' },
+  { id: 'clothing-motion', label: '换衣动起来', icon: '👗', path: '/video/clothing-motion' },
   { id: 'face', label: '换脸视频', icon: '😊' },
   { id: 'style', label: '风格迁移', icon: '🎨' },
   { id: 'lip', label: '口型同步', icon: '👄' },

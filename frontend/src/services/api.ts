@@ -48,7 +48,7 @@ export async function downloadImage(url: string, filename?: string) {
 // 图片生成 - 换衣
 export async function generateImage(params: {
   clothingImage: File
-  sceneImage: File
+  sceneImage?: File
   modelImage: File
   prompt?: string
   resolution?: string
@@ -61,7 +61,7 @@ export async function generateImage(params: {
 }) {
   const formData = new FormData()
   formData.append('clothingImage', params.clothingImage)
-  formData.append('sceneImage', params.sceneImage)
+  if (params.sceneImage) formData.append('sceneImage', params.sceneImage)
   formData.append('modelImage', params.modelImage)
   if (params.prompt) formData.append('prompt', params.prompt)
   if (params.resolution) formData.append('resolution', params.resolution)
@@ -267,6 +267,36 @@ export async function animateImage(params: {
   const response = await axios.post(`${API_BASE}/video/animate`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 600000,
+  })
+  return response.data
+}
+
+// 换衣动起来 - 换衣（无背景）
+export async function clothingMotion(params: {
+  clothingImage: File
+  modelImage: File
+  prompt?: string
+  resolution?: string
+  aspectRatio?: string
+  count?: number
+  model?: string
+  gender?: string
+  clothingType?: string
+}) {
+  const formData = new FormData()
+  formData.append('clothingImage', params.clothingImage)
+  formData.append('modelImage', params.modelImage)
+  if (params.prompt) formData.append('prompt', params.prompt)
+  if (params.resolution) formData.append('resolution', params.resolution)
+  if (params.aspectRatio) formData.append('aspectRatio', params.aspectRatio)
+  if (params.count) formData.append('count', String(params.count))
+  if (params.model) formData.append('model', params.model)
+  if (params.gender) formData.append('gender', params.gender)
+  if (params.clothingType) formData.append('clothingType', params.clothingType)
+
+  const response = await axios.post(`${API_BASE}/image/clothing-motion`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
   })
   return response.data
 }

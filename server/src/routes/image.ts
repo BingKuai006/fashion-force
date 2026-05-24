@@ -29,20 +29,23 @@ router.post('/clothe-change', imageUpload.fields([
     const { prompt, resolution, aspectRatio, count, model, gender, age, clothingType } = req.body;
 
     // 验证必填文件
-    if (!files.clothingImage?.[0] || !files.sceneImage?.[0] || !files.modelImage?.[0]) {
+    if (!files.clothingImage?.[0] || !files.modelImage?.[0]) {
       return res.status(400).json({
         error: {
           code: 'MISSING_REQUIRED_FIELDS',
-          message: '缺少必填图片字段：服装实拍图、场景参考图、模特图',
+          message: '缺少必填图片字段：服装实拍图、模特图',
           details: {}
         }
       });
     }
 
+    // sceneImage 为可选，未提供时使用 modelImage 代替
+    const sceneImage = files.sceneImage?.[0] || files.modelImage[0];
+
     // 调用服务处理
     const result = await imageService.generateImage({
       clothingImage: files.clothingImage[0],
-      sceneImage: files.sceneImage[0],
+      sceneImage: sceneImage,
       modelImage: files.modelImage[0],
       prompt: prompt || '',
       resolution,
@@ -321,6 +324,57 @@ router.post('/clothing-to-flat', imageUpload.single('modelImage'), async (req, r
       model,
       clothingType,
       gender,
+    })
+
+    res.json(result)
+  } catch (error) {
+    next(error)
+  } finally {
+    concurrency.release(req, 'image')
+  }
+});
+
+// POST /api/image/clothing-motion - 换衣动起来（换衣阶段，无背景）
+router.post('/clothing-motion', imageUpload.fields([
+  { name: 'clothingImage', maxCount: 1 },
+  { name: 'modelImage', maxCount: 1 },
+]), async (req, res, next) => {
+  const allowed = concurrency.acquire(req, 'image')
+  if (!allowed) {
+    return res.status(429).json({
+      error: {
+        code: 'CONCURRENCY_LIMIT',
+        message: '您当前有正在处理的任务，请稍后再试'
+      }
+    });
+  }
+
+  try {
+    console.log('[Image] POST /clothing-motion called')
+
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] }
+    const { prompt, resolution, aspectRatio, count, model, gender, clothingType } = req.body
+
+    if (!files.clothingImage?.[0] || !files.modelImage?.[0]) {
+      return res.status(400).json({
+        error: {
+          code: 'MISSING_REQUIRED_FIELDS',
+          message: '缺少必填图片字段：服装实拍图、模特图',
+          details: {}
+        }
+      });
+    }
+
+    const result = await imageService.clothingMotion({
+      clothingImage: files.clothingImage[0],
+      modelImage: files.modelImage[0],
+      prompt: prompt || '',
+      resolution,
+      aspectRatio: aspectRatio || '3:4',
+      count: parseInt(count) || 1,
+      model,
+      gender,
+      clothingType,
     })
 
     res.json(result)

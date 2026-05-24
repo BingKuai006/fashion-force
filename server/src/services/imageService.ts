@@ -220,7 +220,7 @@ export async function upscaleImage(params: UpscaleImageParams): Promise<ImageRes
   return { images: result.images, intermediateImages: [bgImageUrl] }
 }
 
-export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose, changeColor, clothingToFlat }
+export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose, changeColor, clothingToFlat, clothingMotion }
 
 // ========== 同款换色 ==========
 export interface ChangeColorParams {
@@ -517,6 +517,78 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
 
+  return { images: result }
+}
+
+// ========== 换衣动起来 - 换衣（无背景） ==========
+export interface ClothingMotionParams {
+  clothingImage: Express.Multer.File
+  modelImage: Express.Multer.File
+  prompt?: string
+  resolution?: string
+  aspectRatio?: string
+  count?: number
+  model?: string
+  gender?: string
+  clothingType?: string
+}
+
+export async function clothingMotion(params: ClothingMotionParams): Promise<ImageResult> {
+  let effectiveProvider = config.image.provider
+  let effectiveModel = config.image.model
+
+  if (params.model) {
+    if (params.model === 'gpt-image-2-all') {
+      effectiveProvider = 'apiyi'
+      effectiveModel = 'gpt-image-2-all'
+    } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+      effectiveProvider = 'dashscope'
+      effectiveModel = params.model
+    }
+  }
+
+  console.log('=========================================')
+  console.log(`👗 开始换衣动起来 - 换衣阶段（无背景）`)
+  console.log(`📍 Provider: ${effectiveProvider}`)
+  console.log(`📍 Model: ${effectiveModel}`)
+  console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`)
+  console.log(`📍 数量: ${params.count}`)
+  console.log('=========================================')
+
+  const imageProvider = getProvider(effectiveProvider)
+  const { width, height } = getTargetDimensions(params.resolution || '1024*1024', params.aspectRatio || '3:4')
+
+  // 构建换衣提示词（无背景场景）
+  const prompt = buildClothingSwapPrompt({
+    userPrompt: params.prompt,
+    aspectRatio: params.aspectRatio || '3:4',
+    resolution: params.resolution || '1024*1024',
+    gender: params.gender,
+    clothingType: params.clothingType
+  })
+  console.log(`📝 提示词内容:\n${prompt}`)
+
+  // 只传 model 和 clothing，不传 scene（sceneImage = modelImage）
+  const images = {
+    model: fileToBase64(params.modelImage),
+    clothing: fileToBase64(params.clothingImage)
+  }
+
+  console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname}), 衣服实拍 (${params.clothingImage.originalname})`)
+
+  console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
+  const result = await imageProvider.generateImage!({
+    model: effectiveModel,
+    prompt,
+    negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+    width,
+    height,
+    count: params.count || 1,
+    images,
+    imageOrder: ['model', 'clothing']
+  })
+
+  console.log(`✅ 生成成功，共 ${result.length} 张图片`)
   return { images: result }
 }
 
