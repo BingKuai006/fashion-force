@@ -215,7 +215,7 @@ export class DashScopeProvider implements AIProvider {
         model: 'wanx2.1-imageedit',
         input: {
           function: 'super_resolution',
-          prompt: '图像超分。',
+          prompt: '图像超分。背景纯白，只保留主体。输出清晰的超分图像。',
           base_image_url: options.baseImage
         },
         parameters: {
@@ -260,12 +260,12 @@ export class DashScopeProvider implements AIProvider {
       'FAILED': 'failed'
     }
 
+    const results = response.data.output.results || []
     return {
       taskId,
       status: statusMap[response.data.output.task_status] || 'pending',
-      result: response.data.output.results?.[0]?.url
-        ? { url: response.data.output.results[0].url }
-        : undefined,
+      result: results.length > 0 ? { url: results[0].url } : undefined,
+      results: results.map((r: any) => r.url),
       error: response.data.output.message
     }
   }

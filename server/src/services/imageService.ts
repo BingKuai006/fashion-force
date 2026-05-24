@@ -66,7 +66,8 @@ async function pollUpscaleTask(taskId: string): Promise<ImageResult> {
     console.log(`[upscale] task=${taskId}, status=${status.status}`)
 
     if (status.status === 'completed') {
-      return { images: status.result?.url ? [status.result.url] : [] }
+      const urls = status.results || (status.result?.url ? [status.result.url] : [])
+      return { images: urls }
     }
 
     if (status.status === 'failed') {

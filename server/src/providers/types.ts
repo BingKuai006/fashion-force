@@ -32,6 +32,7 @@ export interface TaskStatusResponse {
   taskId: string
   status: 'pending' | 'running' | 'completed' | 'failed'
   result?: { url: string }
+  results?: string[]
   error?: string
 }
 

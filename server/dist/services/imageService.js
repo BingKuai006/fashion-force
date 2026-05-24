@@ -18,7 +18,8 @@ async function pollUpscaleTask(taskId) {
         const status = await imageProvider.getUpscaleTaskStatus(taskId);
         console.log(`[upscale] task=${taskId}, status=${status.status}`);
         if (status.status === 'completed') {
-            return { images: status.result?.url ? [status.result.url] : [] };
+            const urls = status.results || (status.result?.url ? [status.result.url] : []);
+            return { images: urls };
         }
         if (status.status === 'failed') {
             throw new Error(`超分任务失败: ${status.error || '未知错误'}`);
