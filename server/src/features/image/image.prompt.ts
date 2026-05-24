@@ -126,8 +126,67 @@ ${userPrompt ? `【用户补充】\n${userPrompt}` : ''}`.trim()
 export const NEGATIVE_PROMPT = '变形、断手、面部崩坏、模糊、水印、文字、多余物体、低分辨率、畸形、颜色失真、六指、肢体残缺'
 
 /**
+ * 构建服装转平铺提示词
+ * 核心思路：从模特图中识别并提取服装，在白色背景上以平铺姿态展示
+ */
+export function buildClothingToFlatPrompt(options: {
+  aspectRatio: string
+  resolution: string
+  userPrompt?: string
+  clothingType?: string
+  gender?: string
+}): string {
+  const { aspectRatio, resolution, userPrompt, clothingType, gender } = options
+
+  const clothingTypeFlatDescriptions: Record<string, string> = {
+    '上装': '平铺的上装（如衬衫、T恤、卫衣、毛衣、外套等），正面朝上，袖子自然展开',
+    '下装': '平铺的下装（裤子、裙子、短裤等），正面朝上，裤腿或裙摆自然展开',
+    '套装': '平铺的上下装套装，上衣和下裤/裙子搭配展示在同一画面中',
+    '连衣裙': '平铺的连衣裙，正面朝上，领口、袖口、下摆自然展开'
+  }
+
+  const genderFlatDescriptions: Record<string, string> = {
+    '女装': '女性服装平铺图，展示女性的优雅和服装的细节',
+    '男装': '男性服装平铺图，展示男性的稳重和服装的版型'
+  }
+
+  let categoryInfo = ''
+  const parts: string[] = []
+  if (clothingType && clothingTypeFlatDescriptions[clothingType]) {
+    parts.push(clothingTypeFlatDescriptions[clothingType])
+  }
+  if (gender && genderFlatDescriptions[gender]) {
+    parts.push(genderFlatDescriptions[gender])
+  }
+  if (parts.length > 0) {
+    categoryInfo = `\n【服装类型】\n${parts.join('，')}`
+  }
+
+  return `
+【任务】
+从输入的模特图中识别并提取服装，将该服装以平铺（Flat Lay）形式展示在纯白色背景上。
+
+【核心要求】
+1. 白色背景：背景必须为纯白色（RGB: 255, 255, 255），无任何阴影、杂物或渐变
+2. 平铺姿态：服装正面朝上平铺展示，版型端正，袖口自然展开
+3. 细节保持：保持服装的所有细节与原图完全一致，包括：
+   - 颜色（主色、辅色、撞色比例）
+   - 版型轮廓
+   - 面料质感
+   - 图案印花及位置
+   - 细节元素（纽扣、拉链、口袋、领口等）
+4. 居中展示：服装主体居中，四周留有适当边距
+
+【输出规格】
+- 宽高比：${aspectRatio}
+- 分辨率：${resolution}
+- 背景：纯白背景
+${categoryInfo}
+${userPrompt ? `【用户补充要求】\n${userPrompt}` : ''}`.trim()
+}
+
+/**
  * 构建姿势变换提示词
- * 核心思路：保持模特面部特征、服装、背景不变，只改变模特姿势
  */
 export function buildPoseChangePrompt(userPrompt?: string): string {
   return `

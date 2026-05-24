@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Card } from "@/components/ui/card"
 import { X, Trash2, Upload, Users } from "lucide-react"
-import { generateImage, downloadImage, getModels, upscaleImage as apiUpscaleImage, changeColor, type ModelCard } from "@/services/api"
+import { generateImage, downloadImage, getModels, upscaleImage as apiUpscaleImage, changeColor, clothingToFlat, type ModelCard } from "@/services/api"
 import SideNav from "@/components/layout/SideNav"
 import { imageSubNavItems } from "@/shared/sideNavConfig"
 
@@ -447,6 +447,54 @@ export default function ImagePage() {
     }
   }
 
+  const handleClothingToFlat = async () => {
+    if (!modelFile) {
+      setError('请上传模特图')
+      return
+    }
+
+    setError(null)
+    setIsGenerating(true)
+    setProgress(0)
+    setResults([])
+
+    const interval = setInterval(() => {
+      setProgress(p => Math.min(p + 2, 90))
+    }, 500)
+
+    try {
+      const response = await clothingToFlat({
+        modelImage: modelFile,
+        prompt,
+        resolution,
+        aspectRatio,
+        count,
+        model,
+        clothingType: selectedClothingType || undefined,
+        gender: selectedGender || undefined,
+      })
+
+      clearInterval(interval)
+      setProgress(100)
+
+      if (response.images && response.images.length > 0) {
+        setResults(response.images)
+        const infos = await Promise.all(
+          response.images.map((url: string) => validateResultImage(url))
+        )
+        setResultsInfo(infos.map(info => info.info || null))
+      } else {
+        setError('未获取到生成结果')
+      }
+    } catch (err: any) {
+      clearInterval(interval)
+      console.error('[ImagePage] ClothingToFlat error:', err)
+      setError(err.response?.data?.error?.message || err.message || '生成失败')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return bytes + ' B'
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB'
@@ -776,6 +824,113 @@ export default function ImagePage() {
                 </Select>
               </div>
             </div>
+          ) : activeSubNav === 'flat' ? (
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
+              <UploadZone
+                label="模特图 *"
+                preview={modelPreview}
+                imageInfo={modelInfo}
+                error={modelError}
+                onChange={(e) => handleFileChange(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+                onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
+                onDragOver={handleDragOver}
+                onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)}
+              />
+
+              <div className="space-y-3">
+                <Label className="text-sm font-medium">请选择分类（选填）</Label>
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs text-gray-500 mb-1.5">性别</div>
+                    <div className="flex flex-wrap gap-2">
+                      {genderOptions.map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                            selectedGender === option
+                              ? 'bg-blue-50 border-blue-500 text-blue-600'
+                              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                          }`}
+                          onClick={() => setSelectedGender(selectedGender === option ? null : option)}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500 mb-1.5">服装类型</div>
+                    <div className="flex flex-wrap gap-2">
+                      {clothingTypeOptions.map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                            selectedClothingType === option
+                              ? 'bg-blue-50 border-blue-500 text-blue-600'
+                              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'
+                          }`}
+                          onClick={() => setSelectedClothingType(selectedClothingType === option ? null : option)}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">提示词（选填）</Label>
+                <Input
+                  placeholder="补充描述，如领口样式、口袋位置等，最多500字符"
+                  className="mt-2 h-10"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  maxLength={500}
+                />
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">模型选择</Label>
+                <Select className="mt-2 h-10" value={model} onChange={(e) => setModel(e.target.value)}>
+                  <option value="qwen-image-2.0">qwen-image-2.0 (DashScope)</option>
+                  <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
+                  <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
+                  <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">清晰度</Label>
+                <Select className="mt-2 h-10" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+                  <option value="720*720">720p (720×720)</option>
+                  <option value="1024*1024">1K (1024×1024)</option>
+                  <option value="2048*2048">2K (2048×2048)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">尺寸比例</Label>
+                <Select className="mt-2 h-10" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
+                  <option value="1:1">1:1 (方形)</option>
+                  <option value="4:3">4:3 (横图)</option>
+                  <option value="3:4">3:4 (竖图)</option>
+                  <option value="16:9">16:9 (宽屏)</option>
+                  <option value="9:16">9:16 (竖屏)</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium">生成数量</Label>
+                <Select className="mt-2 h-10" value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                  <option value={1}>1 张</option>
+                  <option value={2}>2 张</option>
+                  <option value={4}>4 张</option>
+                </Select>
+              </div>
+            </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
               <UploadZone
@@ -944,9 +1099,9 @@ export default function ImagePage() {
             <Button
               className="w-full h-11 text-base font-medium bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600"
               disabled={isGenerating}
-              onClick={activeSubNav === 'upscale' ? handleUpscale : activeSubNav === 'color' ? handleColor : handleGenerate}
+              onClick={activeSubNav === 'upscale' ? handleUpscale : activeSubNav === 'color' ? handleColor : activeSubNav === 'flat' ? handleClothingToFlat : handleGenerate}
             >
-              {isGenerating ? `处理中... ${Math.round(progress)}%` : activeSubNav === 'upscale' ? '开始超分' : activeSubNav === 'color' ? '开始生成' : '开始生成'}
+              {isGenerating ? `处理中... ${Math.round(progress)}%` : activeSubNav === 'upscale' ? '开始超分' : activeSubNav === 'color' ? '开始生成' : activeSubNav === 'flat' ? '开始生成' : '开始生成'}
             </Button>
           </div>
         </div>
