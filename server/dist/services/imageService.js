@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { config } from '../config/index.js';
 import { getProvider } from '../providers/factory.js';
-import { buildClothingSwapPrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js';
+import { buildClothingSwapPrompt, buildClothingToFlatPrompt, buildPoseChangePrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js';
 async function pollUpscaleTask(taskId) {
     const MAX_TOTAL_TIME = 5 * 60 * 1000;
     const INITIAL_INTERVAL = 2000;
@@ -44,7 +44,145 @@ export async function upscaleImage(params) {
     console.log(`✅ 超分完成，共 ${result.images.length} 张图片`);
     return result;
 }
-export const imageService = { generateImage, generateMultiImage, upscaleImage };
+export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose, changeColor, clothingToFlat };
+export async function changeColor(params) {
+    let effectiveProvider = config.image.provider;
+    let effectiveModel = params.model || config.image.model;
+    if (params.model) {
+        if (params.model === 'gpt-image-2-all') {
+            effectiveProvider = 'apiyi';
+            effectiveModel = 'gpt-image-2-all';
+        }
+        else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+            effectiveProvider = 'dashscope';
+            effectiveModel = params.model;
+        }
+    }
+    console.log('=========================================');
+    console.log(`🎨 开始同款换色`);
+    console.log(`📍 Provider: ${effectiveProvider}`);
+    console.log(`📍 Model: ${effectiveModel}`);
+    console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`);
+    console.log(`📍 数量: ${params.count}`);
+    console.log('=========================================');
+    const imageProvider = getProvider(effectiveProvider);
+    const { width, height } = getTargetDimensions(params.resolution || '1024*1024', params.aspectRatio || '3:4');
+    const colorPrompt = `Keep the model pose, facial features, background, and clothing style exactly the same as in the reference image. Replace the clothing colors and patterns with the colors and patterns from the clothing reference image. Maintain the same lighting and shadows.`;
+    const finalPrompt = params.prompt ? `${colorPrompt}\n\nAdditional instructions: ${params.prompt}` : colorPrompt;
+    console.log(`📝 提示词内容:\n${finalPrompt}`);
+    const images = {
+        model: fileToBase64(params.modelImage),
+        clothing: fileToBase64(params.clothingImage)
+    };
+    console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname}), 衣服实拍 (${params.clothingImage.originalname})`);
+    console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`);
+    const result = await imageProvider.generateImage({
+        model: effectiveModel,
+        prompt: finalPrompt,
+        negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+        width,
+        height,
+        count: params.count || 1,
+        images,
+        imageOrder: ['model', 'clothing']
+    });
+    console.log(`✅ 生成成功，共 ${result.length} 张图片`);
+    return { images: result };
+}
+export async function clothingToFlat(params) {
+    let effectiveProvider = config.image.provider;
+    let effectiveModel = params.model || config.image.model;
+    if (params.model) {
+        if (params.model === 'gpt-image-2-all') {
+            effectiveProvider = 'apiyi';
+            effectiveModel = 'gpt-image-2-all';
+        }
+        else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+            effectiveProvider = 'dashscope';
+            effectiveModel = params.model;
+        }
+    }
+    console.log('=========================================');
+    console.log(`👚 开始服装转平铺`);
+    console.log(`📍 Provider: ${effectiveProvider}`);
+    console.log(`📍 Model: ${effectiveModel}`);
+    console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`);
+    console.log(`📍 服装类型: ${params.clothingType || '未指定'}`);
+    console.log(`📍 性别: ${params.gender || '未指定'}`);
+    console.log(`📍 数量: ${params.count}`);
+    console.log('=========================================');
+    const imageProvider = getProvider(effectiveProvider);
+    const { width, height } = getTargetDimensions(params.resolution || '1024*1024', params.aspectRatio || '1:1');
+    // 构建服装转平铺提示词
+    const flatPrompt = buildClothingToFlatPrompt({
+        aspectRatio: params.aspectRatio || '1:1',
+        resolution: params.resolution || '1024*1024',
+        userPrompt: params.prompt,
+        clothingType: params.clothingType,
+        gender: params.gender
+    });
+    console.log(`📝 提示词内容:\n${flatPrompt}`);
+    const images = {
+        model: fileToBase64(params.modelImage)
+    };
+    console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname})`);
+    console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`);
+    const result = await imageProvider.generateImage({
+        model: effectiveModel,
+        prompt: flatPrompt,
+        negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+        width,
+        height,
+        count: params.count || 1,
+        images,
+        imageOrder: ['model']
+    });
+    console.log(`✅ 生成成功，共 ${result.length} 张图片`);
+    return { images: result };
+}
+export async function changePose(params) {
+    let effectiveProvider = config.image.provider;
+    let effectiveModel = config.image.model;
+    if (params.model) {
+        if (params.model === 'gpt-image-2-all') {
+            effectiveProvider = 'apiyi';
+            effectiveModel = 'gpt-image-2-all';
+        }
+        else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
+            effectiveProvider = 'dashscope';
+            effectiveModel = params.model;
+        }
+    }
+    console.log('=========================================');
+    console.log(`📸 开始同款换姿势`);
+    console.log(`📍 Provider: ${effectiveProvider}`);
+    console.log(`📍 Model: ${effectiveModel}`);
+    console.log(`📍 尺寸: ${params.resolution}, 比例: ${params.aspectRatio}`);
+    console.log(`📍 数量: ${params.count}`);
+    console.log('=========================================');
+    const imageProvider = getProvider(effectiveProvider);
+    const { width, height } = getTargetDimensions(params.resolution || '1024*1024', params.aspectRatio || '3:4');
+    // 构建姿势变换提示词
+    const posePrompt = buildPoseChangePrompt(params.prompt);
+    console.log(`📝 提示词内容:\n${posePrompt}`);
+    const images = {
+        model: fileToBase64(params.modelImage)
+    };
+    console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname})`);
+    console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`);
+    const result = await imageProvider.generateImage({
+        model: effectiveModel,
+        prompt: posePrompt,
+        negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
+        width,
+        height,
+        count: params.count || 1,
+        images,
+        imageOrder: ['model']
+    });
+    console.log(`✅ 生成成功，共 ${result.length} 张图片`);
+    return { images: result };
+}
 /**
  * 计算目标尺寸：宽度、高度
  */

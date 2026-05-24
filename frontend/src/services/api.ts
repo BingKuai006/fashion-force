@@ -233,6 +233,38 @@ export async function changeColor(params: {
   return response.data
 }
 
+// 照片动起来
+export async function animateImage(params: {
+  firstFrame: File
+  lastFrame?: File
+  audio?: File
+  prompt?: string
+  negativePrompt?: string
+  resolution?: string
+  duration?: number
+  promptExtend?: boolean
+  watermark?: boolean
+  seed?: number
+}) {
+  const formData = new FormData()
+  formData.append('firstFrame', params.firstFrame)
+  if (params.lastFrame) formData.append('lastFrame', params.lastFrame)
+  if (params.audio) formData.append('audio', params.audio)
+  if (params.prompt) formData.append('prompt', params.prompt)
+  if (params.negativePrompt) formData.append('negativePrompt', params.negativePrompt)
+  if (params.resolution) formData.append('resolution', params.resolution)
+  if (params.duration) formData.append('duration', String(params.duration))
+  if (params.promptExtend !== undefined) formData.append('promptExtend', String(params.promptExtend))
+  if (params.watermark !== undefined) formData.append('watermark', String(params.watermark))
+  if (params.seed) formData.append('seed', String(params.seed))
+
+  const response = await axios.post(`${API_BASE}/video/animate`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 600000,
+  })
+  return response.data
+}
+
 // 服装转平铺
 export async function clothingToFlat(params: {
   modelImage: File

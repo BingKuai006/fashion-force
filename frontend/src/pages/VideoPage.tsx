@@ -4,14 +4,14 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { generateVideo } from "@/services/api"
+import { generateVideo, animateImage } from "@/services/api"
 import SideNav, { type NavItem } from "@/components/layout/SideNav"
 
 const subNavItems: NavItem[] = [
   { id: 'motion', label: '动作克隆', icon: '🎬' },
+  { id: 'animate', label: '照片动起来', icon: '💃' },
   { id: 'face', label: '换脸视频', icon: '😊' },
   { id: 'style', label: '风格迁移', icon: '🎨' },
-  { id: 'animate', label: '照片动起来', icon: '💃' },
   { id: 'lip', label: '口型同步', icon: '👄' },
   { id: 'bg', label: '背景替换', icon: '🏞️' },
   { id: 'batch', label: '批量视频', icon: '📋' },
@@ -184,6 +184,21 @@ export default function VideoPage() {
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [modelMeta, setModelMeta] = useState<{ width: number; height: number } | null>(null)
   const [videoMeta, setVideoMeta] = useState<{ width: number; height: number; duration: string } | null>(null)
+
+  // 照片动起来状态
+  const [firstFramePreview, setFirstFramePreview] = useState<string | null>(null)
+  const [lastFramePreview, setLastFramePreview] = useState<string | null>(null)
+  const [audioPreview, setAudioPreview] = useState<string | null>(null)
+  const [firstFrameFile, setFirstFrameFile] = useState<File | null>(null)
+  const [lastFrameFile, setLastFrameFile] = useState<File | null>(null)
+  const [audioFile, setAudioFile] = useState<File | null>(null)
+  const [animatePrompt, setAnimatePrompt] = useState("")
+  const [animateNegativePrompt, setAnimateNegativePrompt] = useState("")
+  const [animateResolution, setAnimateResolution] = useState("1080P")
+  const [animateDuration, setAnimateDuration] = useState(5)
+  const [animatePromptExtend, setAnimatePromptExtend] = useState(true)
+  const [animateWatermark, setAnimateWatermark] = useState(false)
+
   const [prompt, setPrompt] = useState("")
   const [isGenerating, setIsGenerating] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -193,6 +208,9 @@ export default function VideoPage() {
 
   const modelRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
+  const firstFrameRef = useRef<HTMLInputElement>(null)
+  const lastFrameRef = useRef<HTMLInputElement>(null)
+  const audioRef = useRef<HTMLInputElement>(null)
 
   const handleModelFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -266,6 +284,87 @@ export default function VideoPage() {
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
     e.stopPropagation()
+  }
+
+  // 照片动起来 handlers
+  const handleFirstFrameChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+    setFirstFramePreview(URL.createObjectURL(file))
+    setFirstFrameFile(file)
+  }
+
+  const handleLastFrameChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+    setLastFramePreview(URL.createObjectURL(file))
+    setLastFrameFile(file)
+  }
+
+  const handleAudioChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+    setAudioPreview(URL.createObjectURL(file))
+    setAudioFile(file)
+  }
+
+  const handleAnimateDrop = async (e: React.DragEvent, type: 'firstFrame' | 'lastFrame' | 'audio') => {
+    e.preventDefault()
+    e.stopPropagation()
+    const file = e.dataTransfer.files?.[0]
+    if (!file) return
+    setError(null)
+    if (type === 'firstFrame') {
+      setFirstFramePreview(URL.createObjectURL(file))
+      setFirstFrameFile(file)
+    } else if (type === 'lastFrame') {
+      setLastFramePreview(URL.createObjectURL(file))
+      setLastFrameFile(file)
+    } else {
+      setAudioPreview(URL.createObjectURL(file))
+      setAudioFile(file)
+    }
+  }
+
+  const handleAnimateSubmit = async () => {
+    if (!firstFrameFile) {
+      setError('请上传首帧图片')
+      return
+    }
+
+    setIsGenerating(true)
+    setProgress(0)
+    setError(null)
+    setResult(null)
+
+    const progressInterval = setInterval(() => {
+      setProgress((p) => Math.min(p + 2, 90))
+    }, 1000)
+
+    try {
+      const data = await animateImage({
+        firstFrame: firstFrameFile,
+        lastFrame: lastFrameFile || undefined,
+        audio: audioFile || undefined,
+        prompt: animatePrompt.trim() || undefined,
+        negativePrompt: animateNegativePrompt.trim() || undefined,
+        resolution: animateResolution,
+        duration: animateDuration,
+        promptExtend: animatePromptExtend,
+        watermark: animateWatermark
+      })
+      clearInterval(progressInterval)
+      setProgress(100)
+      setResult(data.videoUrl)
+    } catch (err: any) {
+      clearInterval(progressInterval)
+      setError(err.response?.data?.error?.message || err.message || '照片动起来生成失败')
+    } finally {
+      setIsGenerating(false)
+    }
   }
 
   const handleSubmit = async () => {
@@ -382,40 +481,165 @@ export default function VideoPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-6 min-h-0">
-            <UploadZone
-              label="模特图 *"
-              preview={modelPreview}
-              inputRef={modelRef}
-              onChange={handleModelFileChange}
-              onDrop={(e) => handleDrop(e, 'image')}
-              onDragOver={handleDragOver}
-              hint="拖拽或点击上传 JPG、JPEG、PNG、BMP、WEBP，≤5MB，200x200~4096x4096，内容：画面中仅有一人，正对镜头，人脸完整无遮挡，人物在画面中占比适中。"
-              meta={modelMeta || undefined}
-              type="image"
-            />
+            {activeSubNav === 'animate' ? (
+              <>
+                <UploadZone
+                  label="首帧图片 *"
+                  preview={firstFramePreview}
+                  inputRef={firstFrameRef}
+                  onChange={handleFirstFrameChange}
+                  onDrop={(e) => handleAnimateDrop(e, 'firstFrame')}
+                  onDragOver={handleDragOver}
+                  hint="拖拽或点击上传 JPG、PNG、BMP、WEBP，≤20MB，240x240~8000x8000，宽高比 1:8~8:1"
+                  type="image"
+                />
 
-            <UploadZone
-              label="动作视频 *"
-              preview={videoPreview}
-              inputRef={videoRef}
-              onChange={handleVideoFileChange}
-              onDrop={(e) => handleDrop(e, 'video')}
-              onDragOver={handleDragOver}
-              hint="拖拽或点击上传 MP4/AVI/MOV，≤200MB，2-30秒，200x200~2048x2048，内容：画面中仅有一人，正对镜头，人脸完整无遮挡，人物在画面中占比适中。"
-              meta={videoMeta || undefined}
-              type="video"
-            />
+                <UploadZone
+                  label="尾帧图片（可选）"
+                  preview={lastFramePreview}
+                  inputRef={lastFrameRef}
+                  onChange={handleLastFrameChange}
+                  onDrop={(e) => handleAnimateDrop(e, 'lastFrame')}
+                  onDragOver={handleDragOver}
+                  hint="拖拽或点击上传 JPG、PNG、BMP、WEBP，≤20MB"
+                  type="image"
+                />
 
-            <div>
-              <Label className="text-sm font-medium text-gray-700">提示词（选填）</Label>
-              <Input
-                placeholder="补充描述，最多500字符"
-                className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                maxLength={500}
-              />
-            </div>
+                <div>
+                  <Label className="text-sm font-medium text-gray-700">驱动音频（可选）</Label>
+                  <div
+                    className="border-2 border-dashed border-gray-200 rounded-xl p-4 mt-2 text-center cursor-pointer hover:border-gray-300 hover:bg-gray-50 transition-all duration-200"
+                    onClick={() => audioRef.current?.click()}
+                    onDrop={(e) => handleAnimateDrop(e, 'audio')}
+                    onDragOver={handleDragOver}
+                  >
+                    {audioPreview ? (
+                      <div className="flex items-center justify-center gap-2">
+                        <span className="text-2xl">🎵</span>
+                        <span className="text-sm text-gray-600">{audioFile?.name}</span>
+                      </div>
+                    ) : (
+                      <div className="text-gray-400 text-sm">
+                        <div className="text-2xl mb-1">🎵</div>
+                        <p>拖拽或点击上传 WAV、MP3，≤15MB，2~30秒</p>
+                      </div>
+                    )}
+                  </div>
+                  <input
+                    ref={audioRef}
+                    type="file"
+                    className="hidden"
+                    onChange={handleAudioChange}
+                    accept="audio/wav,audio/mp3,audio/mpeg"
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-gray-700">提示词</Label>
+                  <Input
+                    placeholder="描述期望的视频画面，最多5000字符"
+                    className="mt-2 h-20 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1 resize-none"
+                    value={animatePrompt}
+                    onChange={(e) => setAnimatePrompt(e.target.value)}
+                    maxLength={5000}
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-gray-700">反向提示词</Label>
+                  <Input
+                    placeholder="描述不希望出现的画面，最多500字符"
+                    className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
+                    value={animateNegativePrompt}
+                    onChange={(e) => setAnimateNegativePrompt(e.target.value)}
+                    maxLength={500}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700">分辨率</Label>
+                    <select
+                      className="mt-2 h-11 w-full rounded-xl border border-gray-200 bg-transparent px-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#863bff]"
+                      value={animateResolution}
+                      onChange={(e) => setAnimateResolution(e.target.value)}
+                    >
+                      <option value="720P">720P</option>
+                      <option value="1080P">1080P</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700">时长（秒）</Label>
+                    <Input
+                      type="number"
+                      min={2}
+                      max={15}
+                      className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
+                      value={animateDuration}
+                      onChange={(e) => setAnimateDuration(parseInt(e.target.value) || 5)}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={animatePromptExtend}
+                      onChange={(e) => setAnimatePromptExtend(e.target.checked)}
+                      className="w-4 h-4 rounded border-gray-300 text-[#863bff] focus:ring-[#863bff]"
+                    />
+                    <span className="text-sm text-gray-700">智能改写提示词</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={animateWatermark}
+                      onChange={(e) => setAnimateWatermark(e.target.checked)}
+                      className="w-4 h-4 rounded border-gray-300 text-[#863bff] focus:ring-[#863bff]"
+                    />
+                    <span className="text-sm text-gray-700">添加水印</span>
+                  </label>
+                </div>
+              </>
+            ) : (
+              <>
+                <UploadZone
+                  label="模特图 *"
+                  preview={modelPreview}
+                  inputRef={modelRef}
+                  onChange={handleModelFileChange}
+                  onDrop={(e) => handleDrop(e, 'image')}
+                  onDragOver={handleDragOver}
+                  hint="拖拽或点击上传 JPG、JPEG、PNG、BMP、WEBP，≤5MB，200x200~4096x4096，内容：画面中仅有一人，正对镜头，人脸完整无遮挡，人物在画面中占比适中。"
+                  meta={modelMeta || undefined}
+                  type="image"
+                />
+
+                <UploadZone
+                  label="动作视频 *"
+                  preview={videoPreview}
+                  inputRef={videoRef}
+                  onChange={handleVideoFileChange}
+                  onDrop={(e) => handleDrop(e, 'video')}
+                  onDragOver={handleDragOver}
+                  hint="拖拽或点击上传 MP4/AVI/MOV，≤200MB，2-30秒，200x200~2048x2048，内容：画面中仅有一人，正对镜头，人脸完整无遮挡，人物在画面中占比适中。"
+                  meta={videoMeta || undefined}
+                  type="video"
+                />
+
+                <div>
+                  <Label className="text-sm font-medium text-gray-700">提示词（选填）</Label>
+                  <Input
+                    placeholder="补充描述，最多500字符"
+                    className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    maxLength={500}
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           {/* 底部生成按钮 */}
@@ -428,8 +652,8 @@ export default function VideoPage() {
             {isGenerating && <Progress value={progress} className="mb-4 h-1.5 rounded-full bg-gray-100" />}
             <Button
               className="w-full h-12 text-base font-medium rounded-xl bg-[#863bff] hover:bg-[#7a35e6] transition-all duration-200 shadow-sm hover:shadow-md"
-              disabled={isGenerating || !modelFile || !videoFile}
-              onClick={handleSubmit}
+              disabled={isGenerating || (activeSubNav === 'animate' ? !firstFrameFile : (!modelFile || !videoFile))}
+              onClick={activeSubNav === 'animate' ? handleAnimateSubmit : handleSubmit}
             >
               {isGenerating ? `生成中... ${Math.round(progress)}%` : '开始生成'}
             </Button>
@@ -450,14 +674,12 @@ export default function VideoPage() {
               )}
 
               {result && (
-                <div className="flex flex-col items-center w-full max-w-lg">
-                  <div className="bg-white rounded-2xl shadow-sm p-5 w-full">
-                    <video
-                      src={result}
-                      controls
-                      className="w-full rounded-xl"
-                    />
-                  </div>
+                <div className="flex flex-col items-center w-full" style={{ maxWidth: '360px' }}>
+                  <video
+                    src={result}
+                    controls
+                    className="w-full rounded-lg"
+                  />
                   <div className="flex gap-4 mt-6">
                     <Button
                       className="px-8 h-11 rounded-xl bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition-all duration-200"
