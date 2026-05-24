@@ -170,11 +170,17 @@ export async function upscaleImage(params: {
   baseImage: File
   upscaleFactor?: number
   n?: number
+  mode?: 'white_bg' | 'upscale'
+  bgModel?: string
+  upscaleModel?: string
 }) {
   const formData = new FormData()
   formData.append('baseImage', params.baseImage)
   if (params.upscaleFactor) formData.append('upscaleFactor', String(params.upscaleFactor))
   if (params.n) formData.append('n', String(params.n))
+  if (params.mode) formData.append('mode', params.mode)
+  if (params.bgModel) formData.append('bgModel', params.bgModel)
+  if (params.upscaleModel) formData.append('upscaleModel', params.upscaleModel)
 
   const response = await axios.post(`${API_BASE}/image/upscale`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

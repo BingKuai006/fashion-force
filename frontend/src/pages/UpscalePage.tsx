@@ -28,6 +28,7 @@ export default function UpscalePage() {
   const [progress, setProgress] = useState(0)
   const [results, setResults] = useState<string[]>([])
   const [resultsInfo, setResultsInfo] = useState<(ImageInfo | null)[]>([])
+  const [intermediateImages, setIntermediateImages] = useState<string[]>([])
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [previewIndex, setPreviewIndex] = useState<number>(-1)
   const [compareMode, setCompareMode] = useState(false)
@@ -40,6 +41,9 @@ export default function UpscalePage() {
   const [dragStartLeft, setDragStartLeft] = useState({ x: 0, y: 0 })
   const [dragStartRight, setDragStartRight] = useState({ x: 0, y: 0 })
   const [activeSubNav, setActiveSubNav] = useState('upscale')
+  const [mode, setMode] = useState<'white_bg' | 'upscale'>('white_bg')
+  const [bgModel, setBgModel] = useState('qwen-image-edit-plus')
+  const [upscaleModel, setUpscaleModel] = useState('wanx2.1-imageedit')
 
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return bytes + ' B'
@@ -156,6 +160,7 @@ export default function UpscalePage() {
     setIsGenerating(true)
     setProgress(0)
     setResults([])
+    setIntermediateImages([])
 
     const interval = setInterval(() => {
       setProgress(p => Math.min(p + 2, 90))
@@ -165,7 +170,10 @@ export default function UpscalePage() {
       const response = await apiUpscaleImage({
         baseImage: file,
         upscaleFactor,
-        n: count
+        n: count,
+        mode,
+        bgModel,
+        upscaleModel
       })
 
       clearInterval(interval)
@@ -173,6 +181,9 @@ export default function UpscalePage() {
 
       if (response.images && response.images.length > 0) {
         setResults(response.images)
+        if (response.intermediateImages && response.intermediateImages.length > 0) {
+          setIntermediateImages(response.intermediateImages)
+        }
         const infos = await Promise.all(response.images.map((url: string) => validateResultImage(url)))
         setResultsInfo(infos.map(info => info.info || null))
       } else {
@@ -195,7 +206,7 @@ export default function UpscalePage() {
         {/* 左侧：表单上传区域 */}
         <div className="w-1/3 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
           <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
-            <h1 className="text-lg font-bold">图像超分</h1>
+            <h1 className="text-lg font-bold">图像白底+超分</h1>
           </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
@@ -255,6 +266,37 @@ export default function UpscalePage() {
               onChange={(e) => { handleFileChange(e); e.currentTarget.value = '' }}
             />
           </div>
+
+          {/* 处理模式 */}
+          <div>
+            <Label className="text-sm font-medium">处理模式</Label>
+            <Select className="mt-2 h-10" value={mode} onChange={(e) => setMode(e.target.value as 'white_bg' | 'upscale')}>
+              <option value="white_bg">图像白底+超分</option>
+              <option value="upscale">图像超分</option>
+            </Select>
+          </div>
+
+          {/* 背景处理模型（仅图像白底模式） */}
+          {mode === 'white_bg' && (
+            <div>
+              <Label className="text-sm font-medium">背景处理模型</Label>
+              <Select className="mt-2 h-10" value={bgModel} onChange={(e) => setBgModel(e.target.value)}>
+                <option value="qwen-image-edit-plus">qwen-image-edit-plus</option>
+                <option value="qwen-image-2.0">qwen-image-2.0</option>
+                <option value="qwen-image-2.0-pro">qwen-image-2.0-pro</option>
+              </Select>
+            </div>
+          )}
+
+          {/* 超分模型（仅图像超分模式） */}
+          {mode === 'upscale' && (
+            <div>
+              <Label className="text-sm font-medium">超分模型</Label>
+              <Select className="mt-2 h-10" value={upscaleModel} onChange={(e) => setUpscaleModel(e.target.value)}>
+                <option value="wanx2.1-imageedit">wanx2.1-imageedit</option>
+              </Select>
+            </div>
+          )}
 
           {/* 放大倍数 */}
           <div>
@@ -430,6 +472,25 @@ export default function UpscalePage() {
           <div className="h-full flex flex-col">
             <h2 className="text-lg font-bold mb-4 flex-shrink-0">生成结果</h2>
             <div className="flex-1 overflow-y-auto min-h-0">
+              {intermediateImages.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-sm font-medium text-gray-500 mb-2">中间结果（背景处理）</h3>
+                  <div className="flex gap-4">
+                    {intermediateImages.map((url, i) => (
+                      <Card
+                        key={`intermediate-${i}`}
+                        className="w-48 overflow-hidden cursor-zoom-in hover:-translate-y-0.5 hover:shadow-lg transition-all border-none"
+                        onClick={() => { setPreviewImage(url); setPreviewIndex(-1) }}
+                      >
+                        <div className="bg-gray-50 overflow-hidden">
+                          <img src={url} alt={`中间结果 ${i + 1}`} className="w-full object-contain" />
+                        </div>
+                        <div className="p-2 text-center text-xs text-gray-400">背景处理</div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
               {results.length === 0 && !isGenerating && (
                 <div className="text-center text-gray-400 py-32">
                   <div className="text-5xl mb-3">🖼</div>

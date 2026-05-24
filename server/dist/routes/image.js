@@ -161,6 +161,9 @@ router.post('/upscale', imageUpload.single('baseImage'), async (req, res, next) 
             baseImage: file,
             upscaleFactor: upscaleFactor ? parseInt(upscaleFactor) : 2,
             n: n ? parseInt(n) : 1,
+            mode: req.body.mode,
+            bgModel: req.body.bgModel,
+            upscaleModel: req.body.upscaleModel,
         });
         res.json(result);
     }

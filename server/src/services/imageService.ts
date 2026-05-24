@@ -1,7 +1,10 @@
 import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import { config } from '../config/index.js'
 import { getProvider } from '../providers/factory.js'
 import { buildClothingSwapPrompt, buildClothingToFlatPrompt, buildPoseChangePrompt, NEGATIVE_PROMPT } from '../features/image/image.prompt.js'
+import { ossService } from './ossService.js'
 
 // ========== 类型定义（保持原接口不变，向后兼容） ==========
 export interface GenerateImageParams {
@@ -36,6 +39,7 @@ export interface GenerateMultiImageParams {
 
 export interface ImageResult {
   images: string[]
+  intermediateImages?: string[]
 }
 
 // ========== 图像超分 ==========
@@ -43,6 +47,78 @@ export interface UpscaleImageParams {
   baseImage: Express.Multer.File
   upscaleFactor?: number
   n?: number
+  /** 模式: 'white_bg' 图像白底 | 'upscale' 图像超分，默认 'white_bg' */
+  mode?: 'white_bg' | 'upscale'
+  /** 背景处理模型（仅 white_bg 模式）: qwen-image-edit-plus | qwen-image-2.0 | qwen-image-2.0-pro，默认 qwen-image-edit-plus */
+  bgModel?: string
+  /** 超分模型（仅 upscale 模式）: wanx2.1-imageedit，默认 wanx2.1-imageedit */
+  upscaleModel?: string
+}
+
+async function pollDescriptionEditTask(taskId: string): Promise<string[]> {
+  const MAX_TOTAL_TIME = 2 * 60 * 1000
+  const INITIAL_INTERVAL = 2000
+  const MAX_INTERVAL = 10000
+  const BACKOFF_MULTIPLIER = 1.5
+
+  const startTime = Date.now()
+  let currentInterval = INITIAL_INTERVAL
+
+  while (true) {
+    if (Date.now() - startTime > MAX_TOTAL_TIME) {
+      throw new Error(`背景处理任务超时（${MAX_TOTAL_TIME / 1000}s），taskId: ${taskId}`)
+    }
+
+    await new Promise(resolve => setTimeout(resolve, currentInterval))
+
+    const imageProvider = getProvider('dashscope')
+    const status = await imageProvider.getDescriptionEditTaskStatus!(taskId)
+    console.log(`[description_edit] task=${taskId}, status=${status.status}`)
+
+    if (status.status === 'completed') {
+      const urls = status.results || (status.result?.url ? [status.result.url] : [])
+      return urls
+    }
+
+    if (status.status === 'failed') {
+      throw new Error(`背景处理任务失败: ${status.error || '未知错误'}`)
+    }
+
+    currentInterval = Math.min(currentInterval * BACKOFF_MULTIPLIER, MAX_INTERVAL)
+  }
+}
+
+async function pollQwenImageEditTask(taskId: string): Promise<string[]> {
+  const MAX_TOTAL_TIME = 2 * 60 * 1000
+  const INITIAL_INTERVAL = 2000
+  const MAX_INTERVAL = 10000
+  const BACKOFF_MULTIPLIER = 1.5
+
+  const startTime = Date.now()
+  let currentInterval = INITIAL_INTERVAL
+
+  while (true) {
+    if (Date.now() - startTime > MAX_TOTAL_TIME) {
+      throw new Error(`Qwen图像编辑任务超时（${MAX_TOTAL_TIME / 1000}s），taskId: ${taskId}`)
+    }
+
+    await new Promise(resolve => setTimeout(resolve, currentInterval))
+
+    const imageProvider = getProvider('dashscope')
+    const status = await imageProvider.getQwenImageEditTaskStatus!(taskId)
+    console.log(`[qwen_image_edit] task=${taskId}, status=${status.status}`)
+
+    if (status.status === 'completed') {
+      const urls = status.results || (status.result?.url ? [status.result.url] : [])
+      return urls
+    }
+
+    if (status.status === 'failed') {
+      throw new Error(`Qwen图像编辑任务失败: ${status.error || '未知错误'}`)
+    }
+
+    currentInterval = Math.min(currentInterval * BACKOFF_MULTIPLIER, MAX_INTERVAL)
+  }
 }
 
 async function pollUpscaleTask(taskId: string): Promise<ImageResult> {
@@ -79,27 +155,69 @@ async function pollUpscaleTask(taskId: string): Promise<ImageResult> {
 }
 
 export async function upscaleImage(params: UpscaleImageParams): Promise<ImageResult> {
+  const mode = params.mode || 'white_bg'
   console.log('=========================================')
-  console.log(`📸 开始图像超分`)
+  console.log(`📸 开始图像处理，模式: ${mode}`)
   console.log(`📍 放大倍数: ${params.upscaleFactor || 2}x`)
   console.log(`📍 数量: ${params.n || 1}`)
   console.log('=========================================')
 
   const imageProvider = getProvider('dashscope')
 
-  const taskResponse = await imageProvider.upscaleImage!({
+  if (mode === 'upscale') {
+    // 模式二：仅图像超分（无背景处理）
+    console.log('[模式二] 直接超分...')
+    const upscaleTaskResponse = await imageProvider.upscaleImage!({
+      model: params.upscaleModel || 'wanx2.1-imageedit',
+      baseImage: fileToBase64(params.baseImage),
+      upscaleFactor: params.upscaleFactor || 2,
+      n: params.n || 1
+    })
+    console.log(`[模式二] 超分任务已创建，taskId: ${upscaleTaskResponse.taskId}`)
+
+    const result = await pollUpscaleTask(upscaleTaskResponse.taskId)
+    console.log(`✅ 超分完成，共 ${result.images.length} 张图片`)
+    return { images: result.images }
+  }
+
+  // 模式一：图像白底（先背景处理，再超分）
+  const bgModel = params.bgModel || 'qwen-image-edit-plus'
+  console.log(`[模式一] 背景处理，模型: ${bgModel}...`)
+
+  // qwen 系列模型用参考图生成接口
+  const bgPrompt = '将背景变成纯白，主体保持不变。只输出背景为纯白色的图片，不要改变主体的内容和外观。'
+  console.log(`[模式一] 调用 generateImageWithRef，提示词: ${bgPrompt}`)
+
+  const bgResult = await imageProvider.generateImageWithRef!({
+    model: bgModel,
+    prompt: bgPrompt,
+    referenceImage: fileToBase64(params.baseImage),
+    negativePrompt: '低分辨率、错误、最差质量、低质量、残缺、多余的手指、比例不良',
+    width: 1024,
+    height: 1024,
+    n: 1
+  })
+
+  if (bgResult.length === 0) {
+    throw new Error('背景处理失败，未获取到结果')
+  }
+  const bgImageUrl = bgResult[0]
+  console.log(`[模式一 Step 1] 背景处理完成，URL: ${bgImageUrl}`)
+
+  // 第二步：超分
+  console.log('[模式一 Step 2] 开始超分...')
+  const upscaleTaskResponse = await imageProvider.upscaleImage!({
     model: 'wanx2.1-imageedit',
-    baseImage: fileToBase64(params.baseImage),
+    baseImage: bgImageUrl,
     upscaleFactor: params.upscaleFactor || 2,
     n: params.n || 1
   })
+  console.log(`[模式一 Step 2] 超分任务已创建，taskId: ${upscaleTaskResponse.taskId}`)
 
-  console.log(`🔄 超分任务已创建，taskId: ${taskResponse.taskId}`)
-
-  const result = await pollUpscaleTask(taskResponse.taskId)
+  const result = await pollUpscaleTask(upscaleTaskResponse.taskId)
 
   console.log(`✅ 超分完成，共 ${result.images.length} 张图片`)
-  return result
+  return { images: result.images, intermediateImages: [bgImageUrl] }
 }
 
 export const imageService = { generateImage, generateMultiImage, upscaleImage, changePose, changeColor, clothingToFlat }

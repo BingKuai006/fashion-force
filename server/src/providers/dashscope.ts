@@ -2,7 +2,7 @@ import axios from 'axios'
 import fs from 'fs'
 import path from 'path'
 import { ProviderConfig } from '../config/providers.js'
-import { AIProvider, GenerateImageOptions, GenerateVideoOptions, TaskStatusResponse, UpscaleImageOptions } from './types.js'
+import { AIProvider, GenerateImageOptions, GenerateVideoOptions, TaskStatusResponse, UpscaleImageOptions, DescriptionEditOptions, QwenImageEditOptions, GenerateImageWithRefOptions } from './types.js'
 
 /**
  * 阿里云 DashScope Provider
@@ -102,6 +102,55 @@ export class DashScopeProvider implements AIProvider {
       console.error(`[${this.name}] 错误信息:`, error.message)
       console.error(`[${this.name}] 状态码:`, error.response?.status)
       console.error(`[${this.name}] 响应数据:`, JSON.stringify(error.response?.data || {}).substring(0, 300))
+      throw error
+    }
+  }
+
+  // ========== 参考图生成（qwen 系列模型做背景处理等）============
+  async generateImageWithRef(options: GenerateImageWithRefOptions): Promise<string[]> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
+    const content: any[] = []
+    if (options.referenceImage) {
+      content.push({ image: options.referenceImage })
+    }
+    content.push({ text: options.prompt })
+
+    const body: any = {
+      model: options.model,
+      input: { messages: [{ role: 'user', content }] },
+      parameters: {
+        n: options.n || 1,
+        size: `${options.width}*${options.height}`,
+        watermark: false
+      }
+    }
+
+    if (options.negativePrompt) {
+      body.parameters.negative_prompt = options.negativePrompt
+    }
+
+    console.log(`[${this.name}] generateImageWithRef body:`, JSON.stringify(body, null, 2).substring(0, 500))
+
+    try {
+      const response = await axios.post(
+        `${this.config.baseUrl}/api/v1/services/aigc/multimodal-generation/generation`,
+        body,
+        {
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+            ...this.config.extraHeaders
+          },
+          timeout: this.config.timeout || 60000
+        }
+      )
+
+      return response.data?.output?.choices?.[0]?.message?.content
+        ?.filter((c: any) => c.image)
+        ?.map((c: any) => c.image) || []
+    } catch (error: any) {
+      console.error(`[${this.name}] generateImageWithRef 失败:`, error.response?.data || error.message)
       throw error
     }
   }
@@ -209,17 +258,86 @@ export class DashScopeProvider implements AIProvider {
   async upscaleImage(options: UpscaleImageOptions): Promise<TaskStatusResponse> {
     const apiKey = this.config.apiKeys[this.currentKeyIndex]
 
+    const isOssUrl = options.baseImage.startsWith('oss://')
+    const headers: Record<string, string> = {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'X-DashScope-Async': 'enable',
+    }
+    if (isOssUrl) {
+      headers['X-DashScope-OssResourceResolve'] = 'enable'
+    }
+
+    const response = await axios.post(
+      `${this.config.baseUrl}/api/v1/services/aigc/image2image/image-synthesis`,
+      {
+        model: options.model,
+        input: {
+          function: 'super_resolution',
+          prompt: '图像超分。',
+          base_image_url: options.baseImage
+        },
+        parameters: {
+          upscale_factor: options.upscaleFactor || 2,
+          n: options.n || 1
+        }
+      },
+      {
+        headers,
+        timeout: this.config.timeout || 60000
+      }
+    )
+
+    return {
+      taskId: response.data.output.task_id,
+      status: 'pending',
+      result: undefined,
+      error: undefined
+    }
+  }
+
+  async getUpscaleTaskStatus(taskId: string): Promise<TaskStatusResponse> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
+    const response = await axios.get(
+      `${this.config.baseUrl}/api/v1/tasks/${taskId}`,
+      {
+        headers: { 'Authorization': `Bearer ${apiKey}` },
+        timeout: 10000
+      }
+    )
+
+    const statusMap: Record<string, any> = {
+      'PENDING': 'pending',
+      'RUNNING': 'running',
+      'SUCCEEDED': 'completed',
+      'FAILED': 'failed'
+    }
+
+    const results = response.data.output.results || []
+    return {
+      taskId,
+      status: statusMap[response.data.output.task_status] || 'pending',
+      result: results.length > 0 ? { url: results[0].url } : undefined,
+      results: results.map((r: any) => r.url),
+      error: response.data.output.message
+    }
+  }
+
+  // ========== 图片编辑（背景处理）============
+  async descriptionEdit(options: DescriptionEditOptions): Promise<TaskStatusResponse> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
     const response = await axios.post(
       `${this.config.baseUrl}/api/v1/services/aigc/image2image/image-synthesis`,
       {
         model: 'wanx2.1-imageedit',
         input: {
-          function: 'super_resolution',
-          prompt: '图像超分。背景纯白，只保留主体。输出清晰的超分图像。',
+          function: 'description_edit',
+          prompt: options.prompt,
           base_image_url: options.baseImage
         },
         parameters: {
-          upscale_factor: options.upscaleFactor || 2,
           n: options.n || 1
         }
       },
@@ -242,13 +360,93 @@ export class DashScopeProvider implements AIProvider {
     }
   }
 
-  async getUpscaleTaskStatus(taskId: string): Promise<TaskStatusResponse> {
+  async getDescriptionEditTaskStatus(taskId: string): Promise<TaskStatusResponse> {
     const apiKey = this.config.apiKeys[this.currentKeyIndex]
 
     const response = await axios.get(
       `${this.config.baseUrl}/api/v1/tasks/${taskId}`,
       {
-        headers: { 'Authorization': `Bearer ${apiKey}` },
+        headers: {
+          'Authorization': `Bearer ${apiKey}`
+        },
+        timeout: 10000
+      }
+    )
+
+    const statusMap: Record<string, any> = {
+      'PENDING': 'pending',
+      'RUNNING': 'running',
+      'SUCCEEDED': 'completed',
+      'FAILED': 'failed'
+    }
+
+    const results = response.data.output.results || []
+    return {
+      taskId,
+      status: statusMap[response.data.output.task_status] || 'pending',
+      result: results.length > 0 ? { url: results[0].url } : undefined,
+      results: results.map((r: any) => r.url),
+      error: response.data.output.message
+    }
+  }
+
+  // ========== Qwen 图像编辑（白底）============
+  async qwenImageEdit(options: QwenImageEditOptions): Promise<TaskStatusResponse> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
+    // 如果是 oss:// URL，添加 OssResourceResolve 头；如果是 data: URL，不添加
+    const isOssUrl = options.baseImage.startsWith('oss://')
+    const headers: Record<string, string> = {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'X-DashScope-Async': 'enable',
+    }
+    if (isOssUrl) {
+      headers['X-DashScope-OssResourceResolve'] = 'enable'
+    }
+
+    const body = {
+      model: options.model,
+      input: {
+        function: options.function,
+        prompt: options.prompt,
+        base_image_url: options.baseImage
+      },
+      parameters: {
+        n: options.n || 1
+      }
+    }
+    console.log('[qwenImageEdit] request body:', JSON.stringify(body))
+    console.log('[qwenImageEdit] headers:', JSON.stringify(headers))
+
+    try {
+      const response = await axios.post(
+        `${this.config.baseUrl}/api/v1/services/aigc/image2image/image-synthesis`,
+        body,
+        { headers, timeout: this.config.timeout || 60000 }
+      )
+
+      return {
+        taskId: response.data.output.task_id,
+        status: 'pending',
+        result: undefined,
+        error: undefined
+      }
+    } catch (error: any) {
+      console.error('[qwenImageEdit] error:', error.response?.data || error.message)
+      throw error
+    }
+  }
+
+  async getQwenImageEditTaskStatus(taskId: string): Promise<TaskStatusResponse> {
+    const apiKey = this.config.apiKeys[this.currentKeyIndex]
+
+    const response = await axios.get(
+      `${this.config.baseUrl}/api/v1/tasks/${taskId}`,
+      {
+        headers: {
+          'Authorization': `Bearer ${apiKey}`
+        },
         timeout: 10000
       }
     )

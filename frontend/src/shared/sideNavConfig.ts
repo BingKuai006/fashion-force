@@ -1,7 +1,7 @@
 import type { NavItem } from '@/components/layout/SideNav'
 
 export const imageSubNavItems: NavItem[] = [
-  { id: 'upscale', label: '图像超分', icon: '📷', path: '/image/upscale' },
+  { id: 'upscale', label: '图像白底超分', icon: '📷', path: '/image/upscale' },
   { id: 'clothing', label: '模特换衣', icon: '👕', path: '/image' },
   { id: 'multi', label: '多件换衣', icon: '👔', path: '/image/multi' },
   { id: 'pose', label: '同款换姿势', icon: '🕺', path: '/image/pose' },
