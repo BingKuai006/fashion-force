@@ -8,5 +8,5 @@ export const imageSubNavItems: NavItem[] = [
   { id: 'color', label: '同款换色', icon: '🎨', path: '/image/color' },
   { id: 'flat', label: '服装转平铺', icon: '👚' },
   { id: 'batch', label: '批量出图', icon: '📋' },
-  { id: 'double', label: '双人换衣', icon: '👫' },
+  //{ id: 'double', label: '双人换衣', icon: '👫' },
 ]

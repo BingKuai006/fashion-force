@@ -6,6 +6,7 @@ import { Select } from "@/components/ui/select"
 import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card } from "@/components/ui/card"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { clothingMotion, animateImage } from "@/services/api"
 import SideNav, { type NavItem } from "@/components/layout/SideNav"
 
@@ -122,6 +123,9 @@ export default function ClothingMotionPage() {
   const [videoProgress, setVideoProgress] = useState(0)
   const [videoResult, setVideoResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // 图片预览状态
+  const [previewImage, setPreviewImage] = useState<string | null>(null)
 
   const clothingRef = useRef<HTMLInputElement>(null)
   const modelRef = useRef<HTMLInputElement>(null)
@@ -301,7 +305,8 @@ export default function ClothingMotionPage() {
     onChange,
     onDrop,
     onDragOver,
-    hint
+    hint,
+    onPreview
   }: {
     label: string
     preview: string | null
@@ -312,6 +317,7 @@ export default function ClothingMotionPage() {
     onDrop: (e: React.DragEvent) => void
     onDragOver: (e: React.DragEvent) => void
     hint: string
+    onPreview?: (url: string) => void
   }) => (
     <div>
       <Label className="text-sm font-medium text-gray-700">{label}</Label>
@@ -327,11 +333,18 @@ export default function ClothingMotionPage() {
         onDragOver={onDragOver}
       >
         {preview ? (
-          <div>
+          <div
+            onClick={(e) => {
+              e.stopPropagation()
+              onPreview?.(preview)
+            }}
+            className="cursor-zoom-in"
+          >
             <img src={preview} alt={label} className="max-h-32 mx-auto rounded-lg object-contain" />
             {info && (
               <p className="text-xs text-gray-500 mt-2">{info.width} × {info.height}</p>
             )}
+            <p className="text-xs text-gray-400 mt-1">点击查看大图</p>
           </div>
         ) : (
           <div className="text-gray-400 text-sm">
@@ -374,6 +387,7 @@ export default function ClothingMotionPage() {
               onDrop={(e) => handleDrop(e, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)}
               onDragOver={handleDragOver}
               hint="拖拽或点击上传 JPG、PNG、BMP、WEBP，≤10MB"
+              onPreview={setPreviewImage}
             />
 
             <UploadZone
@@ -386,6 +400,7 @@ export default function ClothingMotionPage() {
               onDrop={(e) => handleDrop(e, setModelPreview, setModelFile, setModelInfo, setModelError)}
               onDragOver={handleDragOver}
               hint="拖拽或点击上传 JPG、PNG、BMP、WEBP，≤10MB"
+              onPreview={setPreviewImage}
             />
 
             <div className="space-y-3">
@@ -669,18 +684,29 @@ export default function ClothingMotionPage() {
                     {clothingResults.map((url, i) => (
                       <Card
                         key={i}
-                        className={`w-40 overflow-hidden cursor-pointer transition-all ${
+                        className={`w-40 overflow-hidden transition-all ${
                           selectedClothingResult === url
-                            ? 'ring-4 ring-[#863bff] -translate-y-1 shadow-lg'
-                            : 'hover:-translate-y-1 hover:shadow-md'
+                            ? 'ring-4 ring-[#863bff] shadow-lg'
+                            : 'hover:shadow-md'
                         }`}
-                        onClick={() => handleSelectClothingResult(url)}
                       >
-                        <div className="bg-white overflow-hidden">
+                        <div
+                          className="bg-white overflow-hidden cursor-zoom-in"
+                          onClick={() => setPreviewImage(url)}
+                        >
                           <img src={url} alt={`结果 ${i + 1}`} className="w-full object-contain" />
                         </div>
-                        <div className="p-2 text-center">
-                          <span className="text-xs text-gray-500">点击选择</span>
+                        <div className="p-2 flex gap-1">
+                          <button
+                            className={`flex-1 py-1.5 text-xs rounded-md transition-colors ${
+                              selectedClothingResult === url
+                                ? 'bg-[#863bff] text-white'
+                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            }`}
+                            onClick={() => handleSelectClothingResult(url)}
+                          >
+                            选择
+                          </button>
                         </div>
                       </Card>
                     ))}
@@ -724,6 +750,19 @@ export default function ClothingMotionPage() {
           </div>
         </div>
       </div>
+
+      {/* 图片预览弹窗 */}
+      <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
+        <DialogContent className="max-w-[90vw] max-h-[90vh] p-0 rounded-lg">
+          {previewImage && (
+            <img
+              src={previewImage}
+              alt="预览"
+              className="max-w-full max-h-[90vh] object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
