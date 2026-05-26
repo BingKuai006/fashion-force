@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react"
-import { useLocation } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
@@ -63,14 +63,24 @@ export default function ImagePage() {
   const [upscaleCount, setUpscaleCount] = useState(1)
 
   const location = useLocation()
+  const [searchParams] = useSearchParams()
 
-  // 根据URL路径设置activeSubNav
+  // 根据URL路径和查询参数设置activeSubNav
   useEffect(() => {
     const path = location.pathname
+    const tab = searchParams.get('tab')
     if (path === '/image/color') {
       setActiveSubNav('color')
+    } else if (path === '/image/pose') {
+      setActiveSubNav('pose')
+    } else if (path === '/image/multi') {
+      setActiveSubNav('multi')
+    } else if (tab === 'flat') {
+      setActiveSubNav('flat')
+    } else {
+      setActiveSubNav('clothing')
     }
-  }, [location])
+  }, [location, searchParams])
 
   const modelCategories = ['所有模特', '可爱活泼']
   const filteredModelLibrary = activeModelCategory === '所有模特'
