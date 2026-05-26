@@ -49,7 +49,7 @@ export class OpenAICompatibleProvider implements AIProvider {
   private async tryGenerateImage(options: GenerateImageOptions, apiKey: string): Promise<string[]> {
     console.log(`[${this.name}] 请求详情:`)
     console.log(`  - Model: ${options.model}`)
-    console.log(`  - Size: ${options.width}x${options.height}`)
+    console.log(`  - Size: ${options.size || `${options.width}x${options.height}`}`)
     console.log(`  - Count: ${options.count}`)
     console.log(`  - Prompt长度: ${options.prompt.length} 字符`)
     console.log(`  - 图片数量: ${Object.values(options.images || {}).filter(Boolean).length}`)
@@ -71,11 +71,12 @@ export class OpenAICompatibleProvider implements AIProvider {
     const body: any = {
       model: options.model,
       prompt: options.prompt,
-      size: `${options.width}x${options.height}`,
+      size: options.size || `${options.width}x${options.height}`,
       quality: 'high',
       n: options.count,
       response_format: 'url'
     }
+    console.log(`[${this.name}] body.size 实际值: ${body.size}`)
 
     // 3. 如果有图片，添加到请求中
     if (images.length > 0) {
@@ -100,7 +101,7 @@ export class OpenAICompatibleProvider implements AIProvider {
           'Content-Type': 'application/json',
           ...this.config.extraHeaders
         },
-        timeout: this.config.timeout || 120000
+        timeout: this.config.timeout || 600000
       })
 
       console.log(`[${this.name}] 响应状态: ${response.status}`)

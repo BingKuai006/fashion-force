@@ -238,9 +238,9 @@ export async function changeColor(params: ChangeColorParams): Promise<ImageResul
   let effectiveModel = params.model || config.image.model
 
   if (params.model) {
-    if (params.model === 'gpt-image-2-all') {
+    if (params.model === 'gpt-image-2-all' || params.model === 'gpt-image-2-vip') {
       effectiveProvider = 'apiyi'
-      effectiveModel = 'gpt-image-2-all'
+      effectiveModel = params.model
     } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
       effectiveProvider = 'dashscope'
       effectiveModel = params.model
@@ -270,7 +270,7 @@ export async function changeColor(params: ChangeColorParams): Promise<ImageResul
   console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname}), 衣服实拍 (${params.clothingImage.originalname})`)
 
   console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
-  const result = await imageProvider.generateImage!({
+  const genOpts: any = {
     model: effectiveModel,
     prompt: finalPrompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
@@ -279,7 +279,11 @@ export async function changeColor(params: ChangeColorParams): Promise<ImageResul
     count: params.count || 1,
     images,
     imageOrder: ['model', 'clothing']
-  })
+  }
+  if (params.model === 'gpt-image-2-vip') {
+    genOpts.size = getVipSizeString(params.resolution || '1024*1024', params.aspectRatio || '3:4')
+  }
+  const result = await imageProvider.generateImage!(genOpts)
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
   return { images: result }
@@ -302,9 +306,9 @@ export async function clothingToFlat(params: ClothingToFlatParams): Promise<Imag
   let effectiveModel = params.model || config.image.model
 
   if (params.model) {
-    if (params.model === 'gpt-image-2-all') {
+    if (params.model === 'gpt-image-2-all' || params.model === 'gpt-image-2-vip') {
       effectiveProvider = 'apiyi'
-      effectiveModel = 'gpt-image-2-all'
+      effectiveModel = params.model
     } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
       effectiveProvider = 'dashscope'
       effectiveModel = params.model
@@ -341,7 +345,7 @@ export async function clothingToFlat(params: ClothingToFlatParams): Promise<Imag
   console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname})`)
 
   console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
-  const result = await imageProvider.generateImage!({
+  const genOpts: any = {
     model: effectiveModel,
     prompt: flatPrompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
@@ -350,7 +354,11 @@ export async function clothingToFlat(params: ClothingToFlatParams): Promise<Imag
     count: params.count || 1,
     images,
     imageOrder: ['model']
-  })
+  }
+  if (params.model === 'gpt-image-2-vip') {
+    genOpts.size = getVipSizeString(params.resolution || '1024*1024', params.aspectRatio || '1:1')
+  }
+  const result = await imageProvider.generateImage!(genOpts)
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
   return { images: result }
@@ -371,9 +379,9 @@ export async function changePose(params: ChangePoseParams): Promise<ImageResult>
   let effectiveModel = config.image.model
 
   if (params.model) {
-    if (params.model === 'gpt-image-2-all') {
+    if (params.model === 'gpt-image-2-all' || params.model === 'gpt-image-2-vip') {
       effectiveProvider = 'apiyi'
-      effectiveModel = 'gpt-image-2-all'
+      effectiveModel = params.model
     } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
       effectiveProvider = 'dashscope'
       effectiveModel = params.model
@@ -402,7 +410,7 @@ export async function changePose(params: ChangePoseParams): Promise<ImageResult>
   console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname})`)
 
   console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
-  const result = await imageProvider.generateImage!({
+  const genOpts: any = {
     model: effectiveModel,
     prompt: posePrompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
@@ -411,10 +419,41 @@ export async function changePose(params: ChangePoseParams): Promise<ImageResult>
     count: params.count || 1,
     images,
     imageOrder: ['model']
-  })
+  }
+  if (params.model === 'gpt-image-2-vip') {
+    genOpts.size = getVipSizeString(params.resolution || '1024*1024', params.aspectRatio || '3:4')
+  }
+  const result = await imageProvider.generateImage!(genOpts)
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
   return { images: result }
+}
+
+// ========== gpt-image-2-vip 30档尺寸映射 ==========
+const VIP_SIZE_MAP: Record<string, string> = {
+  // 1K Fast（720* / 1024*）
+  '1k-1:1': '1280x1280',   '1k-2:3': '848x1280',   '1k-3:2': '1280x848',
+  '1k-3:4': '960x1280',   '1k-4:3': '1280x960',   '1k-4:5': '1024x1280',
+  '1k-5:4': '1280x1024',  '1k-9:16': '720x1280',  '1k-16:9': '1280x720',  '1k-21:9': '1280x544',
+  // 2K Recommended（2048*）
+  '2k-1:1': '2048x2048',   '2k-2:3': '1360x2048',   '2k-3:2': '2048x1360',
+  '2k-3:4': '1536x2048',  '2k-4:3': '2048x1536',  '2k-4:5': '1632x2048',
+  '2k-5:4': '2048x1632',  '2k-9:16': '1152x2048',  '2k-16:9': '2048x1152',  '2k-21:9': '2048x864',
+  // 4K Detail（4096*）
+  '4k-1:1': '2880x2880',   '4k-2:3': '2336x3520',   '4k-3:2': '3520x2336',
+  '4k-3:4': '2480x3312',  '4k-4:3': '3312x2480',  '4k-4:5': '2560x3216',
+  '4k-5:4': '3216x2560',  '4k-9:16': '2160x3840',  '4k-16:9': '3840x2160',  '4k-21:9': '3840x1632',
+}
+
+function getVipSizeString(resolution: string, aspectRatio: string): string {
+  const res = resolution.split('*')[0]
+  let tier = '1k'
+  if (res === '2048') tier = '2k'
+  else if (res === '4096') tier = '4k'
+  const key = `${tier}-${aspectRatio}`
+  const size = VIP_SIZE_MAP[key] || '2048x2048'
+  console.log(`[getVipSizeString] resolution=${resolution}, aspectRatio=${aspectRatio}, tier=${tier}, key=${key}, size=${size}`)
+  return size
 }
 
 /**
@@ -423,6 +462,8 @@ export async function changePose(params: ChangePoseParams): Promise<ImageResult>
 function getTargetDimensions(resolution: string, aspectRatio: string): { width: number, height: number } {
   let baseSize = 1024
   if (resolution.includes('720')) baseSize = 720
+  else if (resolution.includes('2048')) baseSize = 2048
+  else if (resolution.includes('4096')) baseSize = 4096
 
   const aspectMap: Record<string, { width: number, height: number }> = {
     '1:1': { width: baseSize, height: baseSize },
@@ -430,6 +471,7 @@ function getTargetDimensions(resolution: string, aspectRatio: string): { width: 
     '3:4': { width: Math.round(baseSize * 3 / 4), height: baseSize },
     '16:9': { width: baseSize, height: Math.round(baseSize * 9 / 16) },
     '9:16': { width: Math.round(baseSize * 9 / 16), height: baseSize },
+    '21:9': { width: baseSize, height: Math.round(baseSize * 9 / 21) },
   }
 
   return aspectMap[aspectRatio] || { width: baseSize, height: baseSize }
@@ -454,9 +496,9 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
   let effectiveModel = config.image.model
 
   if (params.model) {
-    if (params.model === 'gpt-image-2-all') {
+    if (params.model === 'gpt-image-2-all' || params.model === 'gpt-image-2-vip') {
       effectiveProvider = 'apiyi'
-      effectiveModel = 'gpt-image-2-all'
+      effectiveModel = params.model
     } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
       effectiveProvider = 'dashscope'
       effectiveModel = params.model
@@ -504,7 +546,7 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
 
   // 6. 调用 Provider 生成图片（顺序：模特、衣服、场景）
   console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
-  const result = await imageProvider.generateImage!({
+  const genOpts: any = {
     model: effectiveModel,
     prompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
@@ -513,7 +555,11 @@ export async function generateImage(params: GenerateImageParams): Promise<ImageR
     count: params.count,
     images,
     imageOrder: ['model', 'clothing', 'scene']
-  })
+  }
+  if (params.model === 'gpt-image-2-vip') {
+    genOpts.size = getVipSizeString(params.resolution, params.aspectRatio)
+  }
+  const result = await imageProvider.generateImage!(genOpts)
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
 
@@ -538,9 +584,9 @@ export async function clothingMotion(params: ClothingMotionParams): Promise<Imag
   let effectiveModel = config.image.model
 
   if (params.model) {
-    if (params.model === 'gpt-image-2-all') {
+    if (params.model === 'gpt-image-2-all' || params.model === 'gpt-image-2-vip') {
       effectiveProvider = 'apiyi'
-      effectiveModel = 'gpt-image-2-all'
+      effectiveModel = params.model
     } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
       effectiveProvider = 'dashscope'
       effectiveModel = params.model
@@ -577,7 +623,7 @@ export async function clothingMotion(params: ClothingMotionParams): Promise<Imag
   console.log(`🖼️ 传给模型的图片: 模特 (${params.modelImage.originalname}), 衣服实拍 (${params.clothingImage.originalname})`)
 
   console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
-  const result = await imageProvider.generateImage!({
+  const genOpts: any = {
     model: effectiveModel,
     prompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
@@ -586,7 +632,11 @@ export async function clothingMotion(params: ClothingMotionParams): Promise<Imag
     count: params.count || 1,
     images,
     imageOrder: ['model', 'clothing']
-  })
+  }
+  if (params.model === 'gpt-image-2-vip') {
+    genOpts.size = getVipSizeString(params.resolution || '1024*1024', params.aspectRatio || '3:4')
+  }
+  const result = await imageProvider.generateImage!(genOpts)
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
   return { images: result }
@@ -597,9 +647,9 @@ export async function generateMultiImage(params: GenerateMultiImageParams): Prom
   let effectiveModel = config.image.model
 
   if (params.model) {
-    if (params.model === 'gpt-image-2-all') {
+    if (params.model === 'gpt-image-2-all' || params.model === 'gpt-image-2-vip') {
       effectiveProvider = 'apiyi'
-      effectiveModel = 'gpt-image-2-all'
+      effectiveModel = params.model
     } else if (['qwen-image-2.0', 'qwen-image-2.0-pro', 'qwen-image-edit-plus'].includes(params.model)) {
       effectiveProvider = 'dashscope'
       effectiveModel = params.model
@@ -672,7 +722,7 @@ export async function generateMultiImage(params: GenerateMultiImageParams): Prom
   console.log(`   ${params.clothingImages.length + 2}. 场景 (${params.sceneImage.originalname})`)
 
   console.log(`🚀 调用 ${effectiveProvider}.generateImage()，模型: ${effectiveModel}...`)
-  const result = await imageProvider.generateImage!({
+  const genOpts: any = {
     model: effectiveModel,
     prompt,
     negativePrompt: config.image.enableNegativePrompt ? NEGATIVE_PROMPT : undefined,
@@ -681,7 +731,11 @@ export async function generateMultiImage(params: GenerateMultiImageParams): Prom
     count: params.count,
     images,
     imageOrder
-  })
+  }
+  if (params.model === 'gpt-image-2-vip') {
+    genOpts.size = getVipSizeString(params.resolution, params.aspectRatio)
+  }
+  const result = await imageProvider.generateImage!(genOpts)
 
   console.log(`✅ 生成成功，共 ${result.length} 张图片`)
 

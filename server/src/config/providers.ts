@@ -29,7 +29,7 @@ export function loadProviderConfigs(): Record<string, ProviderConfig> {
     name: 'apiyi',
     apiKeys: loadApiKeys('APIYI'),
     baseUrl: process.env.APIYI_BASE_URL || 'https://api.apiyi.com',
-    timeout: 180000,
+    timeout: 300000,
     priority: 1,
     enabled: process.env.APIYI_ENABLED === 'true'
   }

@@ -74,7 +74,7 @@ export async function generateImage(params: {
 
   const response = await axios.post(`${API_BASE}/image/clothe-change`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
+    timeout: 600000,
   })
   return response.data
 }
@@ -116,7 +116,7 @@ export async function generateMultiImage(params: {
 
   const response = await axios.post(`${API_BASE}/image/multi-clothe-change`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
+    timeout: 600000,
   })
   return response.data
 }
@@ -208,7 +208,7 @@ export async function changePose(params: {
 
   const response = await axios.post(`${API_BASE}/image/pose-change`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
+    timeout: 600000,
   })
   return response.data
 }
@@ -234,7 +234,7 @@ export async function changeColor(params: {
 
   const response = await axios.post(`${API_BASE}/image/color-change`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
+    timeout: 600000,
   })
   return response.data
 }
@@ -296,7 +296,7 @@ export async function clothingMotion(params: {
 
   const response = await axios.post(`${API_BASE}/image/clothing-motion`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
+    timeout: 600000,
   })
   return response.data
 }
@@ -324,7 +324,7 @@ export async function clothingToFlat(params: {
 
   const response = await axios.post(`${API_BASE}/image/clothing-to-flat`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
+    timeout: 600000,
   })
   return response.data
 }

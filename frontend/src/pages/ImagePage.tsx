@@ -792,6 +792,7 @@ export default function ImagePage() {
                   <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
                   <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
                   <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+                  <option value="gpt-image-2-vip">GPT-Image-2-VIP (APIYI)</option>
                 </Select>
               </div>
 
@@ -899,6 +900,7 @@ export default function ImagePage() {
                   <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
                   <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
                   <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+                  <option value="gpt-image-2-vip">GPT-Image-2-VIP (APIYI)</option>
                 </Select>
               </div>
 
@@ -1053,6 +1055,7 @@ export default function ImagePage() {
                   <option value="qwen-image-2.0-pro">qwen-image-2.0-pro (DashScope)</option>
                   <option value="qwen-image-edit-plus">qwen-image-edit-plus (DashScope)</option>
                   <option value="gpt-image-2-all">GPT-Image-2-All (APIYI)</option>
+                  <option value="gpt-image-2-vip">GPT-Image-2-VIP (APIYI)</option>
                 </Select>
               </div>
 
