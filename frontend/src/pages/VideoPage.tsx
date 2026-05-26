@@ -1,4 +1,5 @@
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -205,7 +206,9 @@ export default function VideoPage() {
   const [progress, setProgress] = useState(0)
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [activeSubNav, setActiveSubNav] = useState('motion')
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [activeSubNav, setActiveSubNav] = useState<'motion' | 'animate' | 'clothing-motion' | 'batch'>(tabParam && ['motion', 'animate', 'clothing-motion', 'batch'].includes(tabParam) ? tabParam as any : 'motion')
 
   const modelRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
