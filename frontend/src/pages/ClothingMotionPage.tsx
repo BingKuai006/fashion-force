@@ -494,10 +494,19 @@ export default function ClothingMotionPage() {
                   onChange={(e) => setAspectRatio(e.target.value)}
                 >
                   <option value="1:1">1:1 (方形)</option>
-                  <option value="4:3">4:3 (横图)</option>
+                  <option value="1:4">1:4 (超竖)</option>
+                  <option value="4:1">4:1 (超横)</option>
+                  <option value="1:8">1:8 (极竖)</option>
+                  <option value="8:1">8:1 (极横)</option>
+                  <option value="2:3">2:3 (竖图)</option>
+                  <option value="3:2">3:2 (横图)</option>
                   <option value="3:4">3:4 (竖图)</option>
-                  <option value="16:9">16:9 (宽屏)</option>
+                  <option value="4:3">4:3 (横图)</option>
+                  <option value="4:5">4:5 (竖图)</option>
+                  <option value="5:4">5:4 (横图)</option>
                   <option value="9:16">9:16 (竖屏)</option>
+                  <option value="16:9">16:9 (宽屏)</option>
+                  <option value="21:9">21:9 (全景)</option>
                 </Select>
               </div>
             </div>

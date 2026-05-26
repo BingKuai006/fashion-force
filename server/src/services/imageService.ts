@@ -472,6 +472,14 @@ function getTargetDimensions(resolution: string, aspectRatio: string): { width: 
     '16:9': { width: baseSize, height: Math.round(baseSize * 9 / 16) },
     '9:16': { width: Math.round(baseSize * 9 / 16), height: baseSize },
     '21:9': { width: baseSize, height: Math.round(baseSize * 9 / 21) },
+    '2:3': { width: Math.round(baseSize * 2 / 3), height: baseSize },
+    '3:2': { width: baseSize, height: Math.round(baseSize * 2 / 3) },
+    '4:5': { width: Math.round(baseSize * 4 / 5), height: baseSize },
+    '5:4': { width: baseSize, height: Math.round(baseSize * 4 / 5) },
+    '1:4': { width: Math.round(baseSize * 1 / 4), height: baseSize },
+    '4:1': { width: baseSize, height: Math.round(baseSize * 1 / 4) },
+    '1:8': { width: Math.round(baseSize * 1 / 8), height: baseSize },
+    '8:1': { width: baseSize, height: Math.round(baseSize * 1 / 8) },
   }
 
   return aspectMap[aspectRatio] || { width: baseSize, height: baseSize }
