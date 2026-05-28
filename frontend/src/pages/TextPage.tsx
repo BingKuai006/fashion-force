@@ -7,13 +7,13 @@ import { generateText } from "@/services/api"
 import SideNav, { type NavItem } from "@/components/layout/SideNav"
 
 const subNavItems: NavItem[] = [
-  { id: 'selling', label: '卖点文案', icon: '✨' },
+  { id: 'selling', label: '卖点文案', icon: '/nav-icons.svg#nav-selling' },
   //{ id: 'title', label: '商品标题', icon: '📝' },
   //{ id: 'description', label: '详情页', icon: '📄' },
   //{ id: 'social', label: '社交媒体', icon: '📱' },
   //{ id: 'email', label: '邮件营销', icon: '📧' },
   //{ id: 'video', label: '视频脚本', icon: '🎬' },
-  { id: 'batch', label: '批量生成', icon: '📋' },
+  { id: 'batch', label: '批量生成', icon: '/nav-icons.svg#nav-batch' },
 ]
 
 interface ImageValidation {

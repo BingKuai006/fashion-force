@@ -42,7 +42,13 @@ export default function SideNav({ items, activeId, onChange, variant = 'blue' }:
             activeId === item.id ? activeClass : idleClass
           }`}
         >
-          <span className={`${isPurple ? 'text-2xl mb-1.5' : 'text-xl mb-1'}`}>{item.icon}</span>
+          {item.icon.startsWith('/') ? (
+            <svg className={`${isPurple ? 'text-2xl mb-1.5' : 'text-xl mb-1'} w-6 h-6`} viewBox="0 0 24 24">
+              <use href={item.icon} />
+            </svg>
+          ) : (
+            <span className={`${isPurple ? 'text-2xl mb-1.5' : 'text-xl mb-1'}`}>{item.icon}</span>
+          )}
           <span className={isPurple ? 'leading-tight' : ''}>{item.label}</span>
         </button>
       ))}

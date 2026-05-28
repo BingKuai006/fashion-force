@@ -11,14 +11,14 @@ import { clothingMotion, animateImage } from "@/services/api"
 import SideNav, { type NavItem } from "@/components/layout/SideNav"
 
 const subNavItems: NavItem[] = [
-  { id: 'motion', label: '动作克隆', icon: '🎬', path: '/video' },
-  { id: 'animate', label: '照片动起来', icon: '💃', path: '/video?tab=animate' },
-  { id: 'clothing-motion', label: '换衣动起来', icon: '👗', path: '/video/clothing-motion' },
+  { id: 'motion', label: '动作克隆', icon: '/nav-icons.svg#nav-motion', path: '/video' },
+  { id: 'animate', label: '照片动起来', icon: '/nav-icons.svg#nav-animate', path: '/video?tab=animate' },
+  { id: 'clothing-motion', label: '换衣动起来', icon: '/nav-icons.svg#nav-clothing-motion', path: '/video/clothing-motion' },
   //{ id: 'face', label: '换脸视频', icon: '😊' },
   //{ id: 'style', label: '风格迁移', icon: '🎨' },
   //{ id: 'lip', label: '口型同步', icon: '👄' },
   //{ id: 'bg', label: '背景替换', icon: '🏞️' },
-  { id: 'batch', label: '批量视频', icon: '📋', path: '/video?tab=batch' },
+  { id: 'batch', label: '批量视频', icon: '/nav-icons.svg#nav-batch', path: '/video?tab=batch' },
 ]
 
 interface ImageInfo {
