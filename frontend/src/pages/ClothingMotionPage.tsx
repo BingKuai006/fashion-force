@@ -259,21 +259,39 @@ export default function ClothingMotionPage() {
       return
     }
 
-    // 将 data URL 转为 File
-    const response = await fetch(firstFramePreview)
-    const blob = await response.blob()
-    const firstFrameFile = new File([blob], 'first_frame.png', { type: 'image/png' })
+    console.log('[Step2] firstFramePreview:', firstFramePreview)
+
+    // firstFramePreview 可能是外部 URL，通过后端代理下载
+    let firstFrameFile: File
+    if (firstFramePreview.startsWith('http')) {
+      // 通过后端 /api/download 代理下载，避免 CORS 问题
+      const downloadResp = await fetch(`/api/download?url=${encodeURIComponent(firstFramePreview)}`)
+      if (!downloadResp.ok) throw new Error('图片下载失败')
+      const blob = await downloadResp.blob()
+      firstFrameFile = new File([blob], 'first_frame.png', { type: 'image/png' })
+    } else {
+      // 原本的 data URL 处理逻辑
+      const response = await fetch(firstFramePreview)
+      const blob = await response.blob()
+      firstFrameFile = new File([blob], 'first_frame.png', { type: 'image/png' })
+    }
+
+    console.log('[Step2] firstFrameFile:', firstFrameFile.name, firstFrameFile.type, firstFrameFile.size)
 
     setIsGeneratingVideo(true)
     setVideoProgress(0)
     setError(null)
     setVideoResult(null)
 
+    console.log('[Step2] Starting video generation')
+    console.log('[Step2] firstFrameFile:', firstFrameFile.name, firstFrameFile.type, firstFrameFile.size)
+
     const interval = setInterval(() => {
       setVideoProgress(p => Math.min(p + 2, 90))
     }, 1000)
 
     try {
+      console.log('[Step2] Calling animateImage API...')
       const data = await animateImage({
         firstFrame: firstFrameFile,
         audio: audioFile || undefined,
@@ -285,10 +303,12 @@ export default function ClothingMotionPage() {
         watermark: animateWatermark,
       })
 
+      console.log('[Step2] animateImage returned:', data)
       clearInterval(interval)
       setVideoProgress(100)
       setVideoResult(data.videoUrl)
     } catch (err: any) {
+      console.error('[Step2] animateImage error:', err)
       clearInterval(interval)
       setError(err.response?.data?.error?.message || err.message || '视频生成失败')
     } finally {
