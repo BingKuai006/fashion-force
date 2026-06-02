@@ -30,7 +30,7 @@ interface AnimateImageParams {
 
 const BASE_URL = 'https://dashscope.aliyuncs.com';
 const POLL_INTERVAL = 10000;  // 10秒轮询间隔
-const MAX_POLL_ATTEMPTS = 120; // 最多轮询120次（约20分钟）
+const MAX_POLL_ATTEMPTS = 180; // 最多轮询180次（约30分钟）
 
 // 从文件对象获取文件路径（如果是内存存储，先写入临时文件）
 function getFilePath(file: Express.Multer.File): string {
@@ -168,7 +168,7 @@ export async function generateVideo(params: MotionCloneParams): Promise<VideoRes
 }
 
 const POLL_INTERVAL_ANIMATE = 15000;  // 15秒轮询间隔
-const MAX_POLL_ATTEMPTS_ANIMATE = 40; // 最多轮询40次（约10分钟）
+const MAX_POLL_ATTEMPTS_ANIMATE = 120; // 最多轮询120次（约30分钟）
 
 export async function animateImage(params: AnimateImageParams): Promise<VideoResult> {
   console.log('[VideoService] Starting animate image generation');

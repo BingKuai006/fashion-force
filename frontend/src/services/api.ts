@@ -140,7 +140,7 @@ export async function generateVideo(params: {
 
   const response = await axios.post(`${API_BASE}/video/motion-clone`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 300000,  // 5分钟超时（视频生成可能需要更久）
+    timeout: 3600000,  // 1小时超时（视频生成可能需要很久）
   })
   return response.data
 }
@@ -266,7 +266,7 @@ export async function animateImage(params: {
 
   const response = await axios.post(`${API_BASE}/video/animate`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 600000,
+    timeout: 3600000,  // 1小时超时（视频生成可能需要很久）
   })
   return response.data
 }
