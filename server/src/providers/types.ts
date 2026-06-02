@@ -5,6 +5,8 @@ export interface GenerateImageOptions {
   width: number
   height: number
   count: number
+  /** 图片尺寸（如 "1024x1024"），部分 Provider 使用 */
+  size?: string
   images?: {
     clothing?: string
     scene?: string
