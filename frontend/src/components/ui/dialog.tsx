@@ -13,7 +13,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="fixed inset-0 bg-black" onClick={() => onOpenChange?.(false)} />
-      <div className="relative z-50 bg-background rounded-lg shadow-lg p-6">
+      <div className="relative z-50 rounded-lg bg-white p-6 shadow-lg">
         {children}
       </div>
     </div>
@@ -22,7 +22,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
 
 function DialogContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("bg-background rounded-lg", className)} {...props}>
+    <div className={cn("rounded-lg bg-white", className)} {...props}>
       {children}
     </div>
   )
@@ -41,7 +41,7 @@ function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingEl
 }
 
 function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-sm text-muted-foreground", className)} {...props} />
+  return <p className={cn("text-sm text-[var(--color-text-secondary)]", className)} {...props} />
 }
 
 export { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription }

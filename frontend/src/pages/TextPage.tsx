@@ -1,19 +1,20 @@
-import { useState, useRef } from "react"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { generateText } from "@/services/api"
+import { useRef, useState } from "react"
+import type { ChangeEvent, DragEvent } from "react"
+import { Clipboard, FileText, ImagePlus, Loader2, Sparkles } from "lucide-react"
 import SideNav, { type NavItem } from "@/components/layout/SideNav"
+import { EmptyState, ResultCanvas, ToolPanel, ToolWorkspace } from "@/components/layout/ToolWorkspace"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { getErrorMessage } from "@/lib/utils"
+import { generateText } from "@/services/api"
+import { getPreviewMode, mockManySellingPoints, mockSellingPoints } from "@/shared/previewMocks"
+import { useSearchParams } from "react-router-dom"
 
 const subNavItems: NavItem[] = [
-  { id: 'selling', label: '卖点文案', icon: '/nav-icons.svg#nav-selling' },
-  //{ id: 'title', label: '商品标题', icon: '📝' },
-  //{ id: 'description', label: '详情页', icon: '📄' },
-  //{ id: 'social', label: '社交媒体', icon: '📱' },
-  //{ id: 'email', label: '邮件营销', icon: '📧' },
-  //{ id: 'video', label: '视频脚本', icon: '🎬' },
-  { id: 'batch', label: '批量生成', icon: '/nav-icons.svg#nav-batch' },
+  { id: "selling", label: "卖点文案", icon: "/nav-icons.svg#nav-selling" },
+  { id: "batch", label: "批量生成", icon: "/nav-icons.svg#nav-batch" },
 ]
 
 interface ImageValidation {
@@ -25,22 +26,14 @@ interface ImageValidation {
 
 function validateImage(file: File): Promise<ImageValidation> {
   return new Promise((resolve) => {
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/bmp', 'image/webp']
+    const allowedTypes = ["image/jpeg", "image/png", "image/bmp", "image/webp"]
     if (!allowedTypes.includes(file.type)) {
-      resolve({
-        width: 0, height: 0,
-        valid: false,
-        error: '仅支持 JPG、JPEG、PNG、BMP、WEBP 格式'
-      })
+      resolve({ width: 0, height: 0, valid: false, error: "仅支持 JPG、JPEG、PNG、BMP、WEBP 格式" })
       return
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      resolve({
-        width: 0, height: 0,
-        valid: false,
-        error: '文件大小不能超过 5MB'
-      })
+      resolve({ width: 0, height: 0, valid: false, error: "文件大小不能超过 5MB" })
       return
     }
 
@@ -51,21 +44,13 @@ function validateImage(file: File): Promise<ImageValidation> {
       const height = img.height
 
       if (width < 200 || width > 4096 || height < 200 || height > 4096) {
-        resolve({
-          width, height,
-          valid: false,
-          error: `图片分辨率需在 200x200 到 4096x4096 之间`
-        })
+        resolve({ width, height, valid: false, error: "图片分辨率需在 200x200 到 4096x4096 之间" })
         return
       }
 
       const ratio = width / height
-      if (ratio < 1/3 || ratio > 3) {
-        resolve({
-          width, height,
-          valid: false,
-          error: `宽高比需在 1:3 到 3:1 之间`
-        })
+      if (ratio < 1 / 3 || ratio > 3) {
+        resolve({ width, height, valid: false, error: "宽高比需在 1:3 到 3:1 之间" })
         return
       }
 
@@ -74,11 +59,7 @@ function validateImage(file: File): Promise<ImageValidation> {
 
     img.onerror = () => {
       URL.revokeObjectURL(img.src)
-      resolve({
-        width: 0, height: 0,
-        valid: false,
-        error: '无法读取图片文件'
-      })
+      resolve({ width: 0, height: 0, valid: false, error: "无法读取图片文件" })
     }
 
     img.src = URL.createObjectURL(file)
@@ -86,6 +67,8 @@ function validateImage(file: File): Promise<ImageValidation> {
 }
 
 export default function TextPage() {
+  const [searchParams] = useSearchParams()
+  const previewMode = getPreviewMode(searchParams)
   const [productPreview, setProductPreview] = useState<string | null>(null)
   const [productImage, setProductImage] = useState<File | null>(null)
   const [imageMeta, setImageMeta] = useState<{ width: number; height: number } | null>(null)
@@ -95,17 +78,18 @@ export default function TextPage() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [result, setResult] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [activeSubNav, setActiveSubNav] = useState('selling')
+  const [activeSubNav, setActiveSubNav] = useState("selling")
+  const previewResult = previewMode === "many" ? mockManySellingPoints : previewMode === "results" ? mockSellingPoints : []
+  const displayResult = previewResult.length ? previewResult : previewMode ? [] : result
+  const displayIsGenerating = previewMode === "loading" || (!previewMode && isGenerating)
+  const displayError = previewMode === "error" ? "预览错误：文案生成失败，请补充更完整的商品信息。" : error
 
   const imageRef = useRef<HTMLInputElement>(null)
 
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
+  const applyImage = async (file: File) => {
     const validation = await validateImage(file)
     if (!validation.valid) {
-      setError(validation.error || '图片校验失败')
+      setError(validation.error || "图片校验失败")
       return
     }
 
@@ -115,37 +99,31 @@ export default function TextPage() {
     setImageMeta({ width: validation.width, height: validation.height })
   }
 
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const file = e.dataTransfer.files?.[0]
-    if (!file) return
-
-    const validation = await validateImage(file)
-    if (!validation.valid) {
-      setError(validation.error || '图片校验失败')
-      return
-    }
-
-    setError(null)
-    setProductPreview(URL.createObjectURL(file))
-    setProductImage(file)
-    setImageMeta({ width: validation.width, height: validation.height })
+  const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file) await applyImage(file)
   }
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
+  const handleDrop = async (event: DragEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const file = event.dataTransfer.files?.[0]
+    if (file) await applyImage(file)
+  }
+
+  const handleDragOver = (event: DragEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
   }
 
   const handleSubmit = async () => {
     if (!productImage) {
-      setError('请上传服装图片')
+      setError("请上传服装图片")
       return
     }
 
     if (!productInfo.trim()) {
-      setError('请输入产品信息')
+      setError("请填写产品信息")
       return
     }
 
@@ -154,169 +132,180 @@ export default function TextPage() {
 
     try {
       const data = await generateText({
-        productImage: productImage,
+        productImage,
         productInfo: productInfo.trim(),
         targetAudience: targetAudience.trim() || undefined,
         style: style.trim() || undefined,
       })
       setResult(data.sellingPoints || [])
-    } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.message || '生成失败')
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "生成失败"))
       setResult([])
     } finally {
       setIsGenerating(false)
     }
   }
 
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(displayResult.join("\n"))
+      window.alert("已复制到剪贴板")
+    } catch (err) {
+      console.error("复制失败:", err)
+      window.alert("复制失败，请手动复制")
+    }
+  }
+
   return (
-    <div className="h-[calc(100vh-64px)] flex bg-[#fafafa]">
-      <SideNav items={subNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="purple" />
-
-      {/* 主内容区域 - 左右两大模块 */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* 左侧：表单上传区域 */}
-        <div className="w-1/3 bg-white border-r border-gray-100 flex flex-col flex-shrink-0 h-full">
-          <div className="px-6 py-5 border-b border-gray-50 flex-shrink-0">
-            <h1 className="text-xl font-semibold text-gray-800">话术文本生成</h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {subNavItems.find(i => i.id === activeSubNav)?.label}
-            </p>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-6 space-y-5 min-h-0">
-            {/* 服装图片上传 */}
+    <ToolWorkspace
+      variant="dark"
+      nav={<SideNav items={subNavItems} activeId={activeSubNav} onChange={setActiveSubNav} variant="dark" />}
+      panel={
+        <ToolPanel
+          variant="dark"
+          title="文案生成"
+          description={subNavItems.find((item) => item.id === activeSubNav)?.label}
+          footer={
             <div>
-              <Label className="text-sm font-medium text-gray-700">服装图片 *</Label>
-              <div
-                className="border-2 border-dashed border-gray-200 rounded-xl p-6 mt-2 text-center cursor-pointer hover:border-gray-300 hover:bg-gray-50 transition-all duration-200"
-                onClick={() => imageRef.current?.click()}
-                onDrop={handleDrop}
-                onDragOver={handleDragOver}
-              >
-                {productPreview ? (
-                  <div>
-                    <img src={productPreview} alt="服装图片" className="max-h-32 mx-auto rounded-lg object-contain" />
-                    {imageMeta && (
-                      <p className="text-xs text-gray-500 mt-2">
-                        {imageMeta.width} × {imageMeta.height}
-                      </p>
-                    )}
-                  </div>
+              {displayError && (
+                <Alert className="mb-4 rounded-md border-red-500/30 bg-red-500/10 py-3 text-red-100">
+                  <AlertDescription className="text-sm">{displayError}</AlertDescription>
+                </Alert>
+              )}
+              <Button className="h-12 w-full rounded-md text-base" disabled={isGenerating || !productImage || !productInfo.trim()} onClick={handleSubmit}>
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    生成中...
+                  </>
                 ) : (
-                  <div className="text-gray-400 text-sm">
-                    <div className="text-2xl mb-2">🖼️</div>
-                    <p>拖拽或点击上传 JPG、JPEG、PNG、BMP、WEBP，≤5MB，200x200~4096x4096</p>
-                  </div>
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    立即生成
+                  </>
                 )}
+              </Button>
+              <div className="mt-3 flex items-center justify-between text-xs text-white/42">
+                <span>预计 1 分钟</span>
+                <span>消耗 2 积分</span>
               </div>
-              <input
-                ref={imageRef}
-                type="file"
-                className="hidden"
-                accept="image/jpeg,image/png,image/bmp,image/webp"
-                onChange={handleImageChange}
-              />
             </div>
-
-            <div>
-              <Label className="text-sm font-medium text-gray-700">产品信息 *</Label>
-              <textarea
-                className="flex min-h-[120px] w-full rounded-xl border border-gray-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:border-[#863bff] focus-visible:ring-1 focus-visible:ring-[#863bff] mt-2 resize-none"
-                placeholder="描述产品特点、材质、设计、适用场景等"
-                value={productInfo}
-                onChange={(e) => setProductInfo(e.target.value)}
-                maxLength={2000}
-              />
+          }
+        >
+          <section>
+            <Label className="text-sm font-medium text-white/82">上传素材</Label>
+            <div
+              className="mt-2 cursor-pointer rounded-md border border-dashed border-white/18 bg-white/[0.03] p-4 text-center transition-colors hover:border-[var(--color-accent)] hover:bg-white/[0.06]"
+              onClick={() => imageRef.current?.click()}
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+            >
+              {productPreview ? (
+                <div>
+                  <img src={productPreview} alt="服装图片" className="mx-auto max-h-44 rounded object-contain" />
+                  {imageMeta && <p className="mt-2 text-xs text-white/42">{imageMeta.width} x {imageMeta.height}</p>}
+                </div>
+              ) : (
+                <div className="py-5 text-sm text-white/50">
+                  <ImagePlus className="mx-auto mb-3 h-8 w-8 text-white/72" />
+                  <p className="font-medium text-white/72">上传服装图片</p>
+                  <p className="mt-1 text-xs">JPG / PNG / BMP / WEBP，最大 5MB</p>
+                </div>
+              )}
             </div>
+            <input ref={imageRef} type="file" className="hidden" accept="image/jpeg,image/png,image/bmp,image/webp" onChange={handleImageChange} />
+          </section>
 
+          <section>
+            <Label className="text-sm font-medium text-white/82">产品信息 *</Label>
+            <textarea
+              className="mt-2 flex min-h-[132px] w-full resize-none rounded-md border border-white/12 bg-black/18 px-4 py-3 text-sm text-white shadow-sm transition-colors placeholder:text-white/28 focus-visible:border-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)]"
+              placeholder="描述材质、版型、颜色、风格、适用场景和核心卖点"
+              value={productInfo}
+              onChange={(event) => setProductInfo(event.target.value)}
+              maxLength={2000}
+            />
+          </section>
+
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
             <div>
-              <Label className="text-sm font-medium text-gray-700">目标受众（选填）</Label>
+              <Label className="text-sm font-medium text-white/82">目标受众</Label>
               <Input
-                placeholder="如：25-35岁职场女性"
-                className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
+                placeholder="例如：25-35 岁职场女性"
+                className="mt-2 h-11 rounded-md border-white/12 bg-black/18 text-white placeholder:text-white/28"
                 value={targetAudience}
-                onChange={(e) => setTargetAudience(e.target.value)}
+                onChange={(event) => setTargetAudience(event.target.value)}
                 maxLength={100}
               />
             </div>
 
             <div>
-              <Label className="text-sm font-medium text-gray-700">文案风格（选填）</Label>
+              <Label className="text-sm font-medium text-white/82">文案风格</Label>
               <Input
-                placeholder="如：高端简约、时尚活力、温馨亲切"
-                className="mt-2 h-11 rounded-xl border-gray-200 focus:border-[#863bff] focus:ring-[#863bff] focus:ring-1"
+                placeholder="例如：高端简约、时尚活力"
+                className="mt-2 h-11 rounded-md border-white/12 bg-black/18 text-white placeholder:text-white/28"
                 value={style}
-                onChange={(e) => setStyle(e.target.value)}
+                onChange={(event) => setStyle(event.target.value)}
                 maxLength={50}
               />
             </div>
-          </div>
+          </section>
+        </ToolPanel>
+      }
+      result={
+        <ResultCanvas
+          variant="dark"
+          title="输出对比板"
+          description="生成结果会保留在当前页面，便于复制到商品页或投放素材。"
+          actions={
+              <div className="hidden items-center gap-2 sm:flex">
+                {displayResult.length > 0 && (
+                  <span className="rounded-md border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-300">
+                    {displayResult.length} 条已完成
+                  </span>
+                )}
+                <span className="rounded-md bg-white/10 px-3 py-2 text-xs text-white/70">网格视图</span>
+                <span className="rounded-md px-3 py-2 text-xs text-white/38">列表视图</span>
+              </div>
+          }
+        >
+          {displayIsGenerating && <EmptyState variant="dark" icon={<Loader2 className="h-6 w-6 animate-spin" />} title="正在生成卖点文案" description="系统会根据服装图和商品信息整理可直接使用的卖点。" />}
 
-          {/* 底部生成按钮 */}
-          <div className="p-6 border-t border-gray-50 flex-shrink-0">
-            {error && (
-              <Alert className="mb-4 py-3 rounded-xl bg-red-50 border-red-100 text-red-700">
-                <AlertDescription className="text-sm">{error}</AlertDescription>
-              </Alert>
-            )}
-            <Button
-              className="w-full h-12 text-base font-medium rounded-xl bg-[#863bff] hover:bg-[#7a35e6] transition-all duration-200 shadow-sm hover:shadow-md"
-              disabled={isGenerating || !productImage || !productInfo.trim()}
-              onClick={handleSubmit}
-            >
-              {isGenerating ? '生成中...' : '开始生成'}
-            </Button>
-          </div>
-        </div>
+          {!displayResult.length && !displayIsGenerating && !displayError && (
+            <EmptyState variant="dark" icon={<FileText className="h-6 w-6" />} title="上传图片并填写信息后即可生成" description="建议补充材质、版型、适用场景和目标人群，生成效果会更稳定。" />
+          )}
 
-        {/* 右侧：生成结果预览区域 */}
-        <div className="flex-1 bg-[#fafafa] p-8 overflow-hidden h-full">
-          <div className="h-full flex flex-col">
-            <h2 className="text-xl font-semibold text-gray-800 mb-6">生成结果</h2>
+          {displayError && !displayResult.length && !displayIsGenerating && (
+            <EmptyState variant="dark" icon={<FileText className="h-6 w-6" />} title="文案生成失败" description={displayError} />
+          )}
 
-            <div className="flex-1 overflow-y-auto">
-              {isGenerating && (
-                <div className="text-center text-gray-400 py-32">
-                  <div className="animate-spin text-6xl mb-4 text-[#863bff]">⏳</div>
-                  <p className="text-base">正在生成卖点文案...</p>
+          {displayResult.length > 0 && (
+            <div className="rounded-md border border-white/10 bg-white/[0.03] p-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-white">卖点文案结果</h3>
+                  <p className="mt-1 text-xs text-white/42">可直接复制到商品详情、投放素材或社媒内容。</p>
                 </div>
-              )}
-              {!result.length && !isGenerating && !error && (
-                <div className="text-center text-gray-400 py-32">
-                  <div className="text-6xl mb-4 opacity-50">📝</div>
-                  <p className="text-base">上传图片并填写信息后即可生成</p>
-                </div>
-              )}
-              {result.length > 0 && (
-                <div className="space-y-3 max-w-2xl mx-auto">
-                  {result.map((point, index) => (
-                    <div key={index} className="p-5 bg-white rounded-xl shadow-sm">
-                      <span className="inline-flex items-center justify-center w-7 h-7 bg-[#863bff] text-white text-center rounded-full text-sm mr-3 font-medium">
-                        {index + 1}
-                      </span>
-                      <span className="text-gray-700">{point}</span>
+                <Button variant="outline" className="h-10 rounded-md border-white/16 bg-white/6 px-4 text-white hover:bg-white/10" onClick={handleCopy}>
+                  <Clipboard className="h-4 w-4" />
+                  复制全部
+                </Button>
+              </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                {displayResult.map((point, index) => (
+                  <article key={`${point}-${index}`} className="rounded-md border border-white/12 bg-white/[0.04] p-5 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between">
+                      <span className="rounded bg-white/88 px-2 py-1 text-xs font-semibold text-[#2a2d34]">0{index + 1}</span>
+                      <span className="text-xs text-emerald-400">已完成</span>
                     </div>
-                  ))}
-                  <Button
-                    className="w-full mt-4 h-11 rounded-xl bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition-all duration-200"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(result.join('\n'))
-                        alert('已复制到剪贴板')
-                      } catch (err) {
-                        console.error('复制失败:', err)
-                        alert('复制失败，请手动复制')
-                      }
-                    }}
-                  >
-                    复制全部
-                  </Button>
-                </div>
-              )}
+                    <p className="leading-7 text-white/82">{point}</p>
+                  </article>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+        </ResultCanvas>
+      }
+    />
   )
 }

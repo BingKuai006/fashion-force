@@ -1,152 +1,130 @@
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Carousel } from "@/components/ui/carousel"
+import { ArrowDown, ArrowRight, Check, ImageIcon, Layers, Plus, Sparkles, Video } from "lucide-react"
 import { Link } from "react-router-dom"
+import { Button } from "@/components/ui/button"
 
-const featureCards = [
-  { icon: "📸", title: "AI 商拍图", desc: "秒级生成电商大片", detail: "消除背景瑕疵/光影统一，1秒营造高端视觉" },
-  { icon: "🎬", title: "AI 时尚视频", desc: "动作克隆+虚拟试衣", detail: "只需一张模特图，驱动任意走秀/跳舞视频" },
-  { icon: "📈", title: "AI 爆款话术", desc: "高转化卖点文案", detail: "基于视觉识别提炼核心卖点，多平台适配" },
+const heroImage = "/images/fashion-force-home-hero.png"
+
+const launchItems = [
+  { icon: ImageIcon, title: "图片生产台", desc: "商品图、模特图、场景图一站生成", meta: "商品图生图", to: "/image" },
+  { icon: Video, title: "视频生产台", desc: "走秀视频、动作克隆、服装动态展示", meta: "短视频资产", to: "/video" },
+  { icon: Sparkles, title: "文案生产台", desc: "卖点提炼、投放话术、平台文案", meta: "内容脚本", to: "/text" },
 ]
 
-const carouselImages = [
-  "/images/carousel/服装电商模特4K图片生成1.png",
-  "/images/carousel/服装电商模特4K图片生成2.png",
-  "/images/carousel/服装电商模特4K图片生成3.png",
-  "/images/carousel/服装电商模特4K图片生成4.png",
-  "/images/carousel/服装电商模特4K图片生成5.png",
+const quickStats = [
+  ["本月任务", "368", "+24%"],
+  ["生成素材", "1,246", "+18%"],
+  ["平均耗时", "2.4 分钟", "-32%"],
 ]
 
 export default function HomePage() {
-  const [flippedIndex, setFlippedIndex] = useState<number | null>(null)
-
   return (
-    <div className="relative min-h-screen bg-white overflow-hidden">
-      {/* 背景轮播 */}
-      <div className="absolute inset-0">
-        <Carousel className="h-full">
-          {carouselImages.map((src, i) => (
-            <div key={i} className="w-full h-screen">
-              <img
-                src={src}
-                alt={`案例图 ${i + 1}`}
-                className="w-full h-full object-cover"
-                style={{ objectPosition: "center top" }}
-              />
+    <main className="min-h-screen bg-[#111111] text-white">
+      <section className="relative min-h-screen overflow-hidden">
+        <img src={heroImage} alt="Fashion Force 时尚电商内容生产主页" className="absolute inset-0 h-full w-full object-cover object-top" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,8,8,0.58)_0%,rgba(8,8,8,0.34)_26%,rgba(8,8,8,0.06)_54%,rgba(8,8,8,0)_78%)]" />
+        <div className="absolute inset-x-0 top-0 h-28 bg-[linear-gradient(180deg,rgba(8,8,8,0.34)_0%,rgba(8,8,8,0)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-56 bg-[linear-gradient(180deg,rgba(17,17,17,0)_0%,rgba(17,17,17,0.24)_48%,rgba(17,17,17,0.72)_100%)]" />
+
+        <div className="relative z-10 flex min-h-screen w-full flex-col justify-center px-5 pb-16 pt-24 sm:px-8 lg:px-12 lg:pt-28 2xl:px-16">
+          <div className="max-w-3xl">
+            <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-white/66">AI Fashion Content Studio</p>
+            <h1 className="text-5xl font-semibold leading-tight tracking-[-0.02em] drop-shadow-[0_3px_22px_rgba(0,0,0,0.36)] sm:text-[3.5rem] 2xl:text-[3.5rem]">
+              更快的内容生产
+              <br />
+              更好的上架表现
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-white/82 drop-shadow-[0_2px_14px_rgba(0,0,0,0.38)]">
+              AI 驱动的时尚电商内容工作台，从商品素材到投放资产，生成、对比和导出都围绕上架效率展开。
+            </p>
+
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link to="/image">
+                <Button size="lg" className="h-12 rounded-md px-6">
+                  开始创作
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </Link>
+              <a href="#home-workflows">
+                <Button variant="outline" size="lg" className="h-12 rounded-md border-white/24 bg-white/8 px-6 text-white hover:bg-white/14">
+                  查看生产流程
+                  <ArrowDown className="h-4 w-4" />
+                </Button>
+              </a>
             </div>
-          ))}
-        </Carousel>
-      </div>
 
-      {/* Hero 内容区域 */}
-      <div className="relative z-10">
-        {/* 左上标题区域 */}
-        <section className="px-16" style={{ paddingTop: "12vh" }}>
-          <h1
-            className="font-bold mb-4"
-            style={{
-              fontSize: "3.5rem",
-              lineHeight: 1.1,
-              color: "#1e1e4e",
-            }}
-          >
-            视觉引力场
-            <br />
-            <span style={{ color: "#7c3aed" }}>让每件衣服自带爆款基因</span>
-          </h1>
-
-          <p className="text-lg mb-8" style={{ color: "#1e293b", maxWidth: "600px" }}>
-            AI 商拍 · 动作克隆视频 · 高转化话术 — 时尚电商的超级内容工厂
-          </p>
-
-          <div className="flex gap-4">
-            <Button
-              size="lg"
-              className="text-white px-8 py-6 text-base rounded-full font-bold"
-              style={{
-                background: "linear-gradient(90deg, #7c3aed, #9333ea)",
-                boxShadow: "0 4px 14px rgba(124, 58, 237, 0.3)",
-              }}
-            >
-              探索黑科技
-            </Button>
-            <Link to="/image">
-              <Button
-                size="lg"
-                className="px-8 py-6 text-base rounded-full font-medium"
-                style={{
-                  background: "white",
-                  border: "1px solid #7c3aed",
-                  color: "#7c3aed",
-                }}
-              >
-                开始创作 →
-              </Button>
-            </Link>
-          </div>
-        </section>
-
-        {/* 功能卡片 - 居中排列在底部标语上方 */}
-        <section className="fixed bottom-16 left-0 right-0 px-8 z-10">
-          <div className="flex justify-end gap-6 flex-wrap">
-            {featureCards.map((card, idx) => (
-              <div
-                key={idx}
-                className="rounded-3xl p-6 text-center transition-all hover:scale-105 cursor-pointer"
-                style={{
-                  background: "transparent",
-                  border: "2px solid rgba(124, 58, 237, 0.6)",
-                  minWidth: "200px",
-                  minHeight: "160px",
-                  transform: flippedIndex === idx ? "rotateY(180deg)" : "none",
-                  transformStyle: "preserve-3d",
-                  transition: "transform 0.6s",
-                }}
-                onClick={() => setFlippedIndex(flippedIndex === idx ? null : idx)}
-              >
-                <div style={{ backfaceVisibility: "hidden" }}>
-                  <div className="text-3xl mb-3">{card.icon}</div>
-                  <h3 className="text-base font-semibold mb-1" style={{ color: "#7c3aed" }}>{card.title}</h3>
-                  <p className="text-sm" style={{ color: "#7c3aed" }}>{card.desc}</p>
+            <div className="mt-8 flex max-w-2xl flex-wrap gap-2">
+              {quickStats.map(([label, value, change]) => (
+                <div key={label} className="rounded-full border border-white/10 bg-black/16 px-3 py-2 text-sm text-white/76 backdrop-blur-md">
+                  <span className="text-white/48">{label}</span>
+                  <span className="mx-2 font-semibold text-white">{value}</span>
+                  <span className="text-emerald-400">{change}</span>
                 </div>
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    backfaceVisibility: "hidden",
-                    transform: "rotateY(180deg)",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: "24px",
-                  }}
-                >
-                  <div className="text-2xl mb-3">✨</div>
-                  <p className="text-sm font-medium" style={{ color: "#7c3aed" }}>{card.detail || "AI 赋能"}</p>
+              ))}
+            </div>
+          </div>
+
+          <div className="absolute bottom-6 left-5 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-black/18 px-3 py-2 text-sm text-white/82 shadow-lg backdrop-blur-md sm:left-8 lg:left-12 2xl:left-16">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <Check className="h-3 w-3" />
+            </span>
+            生产服务运行正常，素材队列可用
+          </div>
+
+          <a href="#home-workflows" className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 text-center text-xs text-white/56 transition-colors hover:text-white lg:block">
+            <span className="block">向下查看生产工作流</span>
+            <ArrowDown className="mx-auto mt-1 h-4 w-4" />
+          </a>
+        </div>
+      </section>
+
+      <section id="home-workflows" className="scroll-mt-16 border-t border-white/10 bg-[#17191d] px-5 py-10 sm:px-8 lg:px-12 2xl:px-16">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-white/58">Production Workflows</p>
+            <h2 className="mt-1 text-2xl font-semibold text-white">生产工作流</h2>
+          </div>
+          <p className="max-w-xl text-sm leading-6 text-white/50">主页首屏保留完整品牌背景，具体功能入口放在下拉区域，避免遮挡人物和衣架视觉。</p>
+        </div>
+
+        <div className="rounded-md border border-white/12 bg-[#17191d]/86 shadow-2xl backdrop-blur-md">
+          <div className="grid lg:grid-cols-[220px_1fr]">
+            <div className="border-b border-white/10 p-4 lg:border-b-0 lg:border-r">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-md bg-white/10">
+                  <Layers className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold">任务流入口</p>
+                  <p className="mt-1 text-xs text-white/48">选择内容生产类型</p>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+            </div>
+            <div className="grid gap-px bg-white/10 sm:grid-cols-3">
+              {launchItems.map((item, index) => {
+                const Icon = item.icon
 
-        {/* 底部标语 - 固定在窗口底部 */}
-        <section
-          className="fixed bottom-0 left-0 right-0 py-4 text-center z-20"
-          style={{
-            background: "rgba(255, 255, 255, 0.9)",
-            backdropFilter: "blur(10px)",
-            WebkitBackdropFilter: "blur(10px)",
-          }}
-        >
-          <p className="text-lg font-medium" style={{ color: "#000000" }}>
-            专业 · 极简 · 颠覆电商视觉流程 —— 从图片到视频到话术，一站式聚合AI创作力。
-          </p>
-        </section>
-      </div>
-    </div>
+                return (
+                  <Link key={item.title} to={item.to} className="group bg-black/18 p-4 transition-colors hover:bg-white/8">
+                    <div className="mb-4 flex items-start justify-between">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-md bg-white/10 text-white">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="rounded bg-white/86 px-2 py-1 text-xs font-semibold text-[#2a2d34]">0{index + 1}</span>
+                    </div>
+                    <p className="text-xs text-white/46">{item.meta}</p>
+                    <h3 className="mt-2 text-lg font-semibold">{item.title}</h3>
+                    <p className="mt-2 min-h-12 text-sm leading-6 text-white/60">{item.desc}</p>
+                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs text-white/46">
+                      <span>进入生产流</span>
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
   )
 }

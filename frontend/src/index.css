@@ -1,19 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --radius: 0.375rem;
+  --radius: 0.5rem;
 
   /* Minimal Luxury Palette */
   --color-bg: #ffffff;
-  --color-bg-subtle: #fafafa;
-  --color-border: #e8e8e8;
-  --color-border-strong: #d4d4d4;
-  --color-text: #1a1a1a;
-  --color-text-secondary: #6b6b6b;
-  --color-text-muted: #999999;
-  --color-accent: #863bff;
-  --color-accent-hover: #7c2ffc;
-  --color-accent-subtle: #faf5ff;
+  --color-bg-subtle: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-surface-raised: #fffefa;
+  --color-border: #e7e2d8;
+  --color-border-strong: #cfc7b8;
+  --color-text: #181714;
+  --color-text-secondary: #67615a;
+  --color-text-muted: #9a9287;
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-subtle: #f2ecff;
+  --color-ink: #111827;
 
   /* Typography */
   --font-display: 'Cormorant Garamond', Georgia, serif;
@@ -31,6 +34,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
   color: var(--color-text);
   background: var(--color-bg);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
 
 /* Custom scrollbar */
@@ -56,4 +74,69 @@ body {
 ::selection {
   background: var(--color-accent);
   color: white;
+}
+
+.ff-dark-workspace {
+  color: white;
+}
+
+.ff-dark-workspace label,
+.ff-dark-workspace h1,
+.ff-dark-workspace h2,
+.ff-dark-workspace h3,
+.ff-dark-workspace .text-gray-900,
+.ff-dark-workspace .text-gray-800,
+.ff-dark-workspace .text-gray-700 {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+.ff-dark-workspace .text-gray-600,
+.ff-dark-workspace .text-gray-500,
+.ff-dark-workspace .text-gray-400 {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.ff-dark-workspace input,
+.ff-dark-workspace textarea,
+.ff-dark-workspace select {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background-color: rgba(0, 0, 0, 0.18) !important;
+  color: white !important;
+  border-radius: 6px !important;
+}
+
+.ff-dark-workspace input::placeholder,
+.ff-dark-workspace textarea::placeholder {
+  color: rgba(255, 255, 255, 0.32) !important;
+}
+
+.ff-dark-workspace option {
+  color: #181714;
+}
+
+.ff-dark-workspace .bg-white {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+.ff-dark-workspace .bg-gray-50,
+.ff-dark-workspace .bg-\[\#fafafa\] {
+  background-color: #181b20 !important;
+}
+
+.ff-dark-workspace .border-gray-50,
+.ff-dark-workspace .border-gray-100,
+.ff-dark-workspace .border-gray-200,
+.ff-dark-workspace .border-gray-300 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.ff-dark-workspace .hover\:bg-gray-50:hover,
+.ff-dark-workspace .hover\:bg-gray-100:hover,
+.ff-dark-workspace .hover\:bg-gray-200:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.ff-dark-workspace .shadow-sm,
+.ff-dark-workspace .shadow-lg {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22) !important;
 }
