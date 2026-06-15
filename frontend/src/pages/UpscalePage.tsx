@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card } from "@/components/ui/card"
 import { Trash2, Upload } from "lucide-react"
+import { getErrorMessage } from "@/lib/utils"
 import { upscaleImage as apiUpscaleImage, downloadImage } from "@/services/api"
 import SideNav from "@/components/layout/SideNav"
 import { imageSubNavItems } from "@/shared/sideNavConfig"
@@ -189,9 +190,9 @@ export default function UpscalePage() {
       } else {
         setError('未获取到生成结果')
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearInterval(interval)
-      setError(err.response?.data?.error?.message || err.message || '超分失败')
+      setError(getErrorMessage(err, "超分失败"))
     } finally {
       setIsGenerating(false)
     }
