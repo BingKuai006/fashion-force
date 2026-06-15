@@ -7,11 +7,7 @@ export interface GenerateImageOptions {
   count: number
   /** 图片尺寸（如 "1024x1024"），部分 Provider 使用 */
   size?: string
-  images?: {
-    clothing?: string
-    scene?: string
-    model?: string
-  }
+  images?: Record<string, string | undefined>
   /** 图片发送顺序，默认 ['model', 'clothing', 'scene'] */
   imageOrder?: string[]
 }
