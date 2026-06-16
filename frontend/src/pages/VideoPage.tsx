@@ -15,6 +15,13 @@ import { useSearchParams } from "react-router-dom"
 type VideoMode = "motion" | "animate" | "batch"
 type UploadKind = "image" | "video" | "audio"
 
+interface OutputState {
+  isGenerating: boolean
+  progress: number
+  result: string | null
+  error: string | null
+}
+
 interface ImageMeta {
   width: number
   height: number
@@ -66,6 +73,19 @@ const modeCopy: Record<VideoMode, { title: string; description: string; action: 
     empty: "批量视频能力将沿用当前生产台结构",
   },
 }
+
+const createOutputState = (): OutputState => ({
+  isGenerating: false,
+  progress: 0,
+  result: null,
+  error: null,
+})
+
+const createOutputStateByMode = (): Record<VideoMode, OutputState> => ({
+  motion: createOutputState(),
+  animate: createOutputState(),
+  batch: createOutputState(),
+})
 
 function validateImage(file: File): Promise<{ valid: boolean; error?: string; meta?: ImageMeta }> {
   return new Promise((resolve) => {
@@ -225,13 +245,11 @@ export default function VideoPage() {
   const [duration, setDuration] = useState(5)
   const [promptExtend, setPromptExtend] = useState(true)
   const [watermark, setWatermark] = useState(false)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [result, setResult] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const displayIsGenerating = previewMode === "loading" || (!previewMode && isGenerating)
-  const displayError = previewMode === "error" ? "预览错误：视频生成任务超时，请稍后重试。" : error
-  const displayHasResult = previewMode === "results" || (!previewMode && !!result)
+  const [outputsByMode, setOutputsByMode] = useState<Record<VideoMode, OutputState>>(createOutputStateByMode)
+  const currentOutput = outputsByMode[activeSubNav]
+  const displayIsGenerating = previewMode === "loading" || (!previewMode && currentOutput.isGenerating)
+  const displayError = previewMode === "error" ? "预览错误：视频生成任务超时，请稍后重试。" : currentOutput.error
+  const displayHasResult = previewMode === "results" || (!previewMode && !!currentOutput.result)
 
   const modelRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
@@ -240,13 +258,24 @@ export default function VideoPage() {
   const audioRef = useRef<HTMLInputElement>(null)
   const copy = modeCopy[activeSubNav]
 
+  const updateOutput = (mode: VideoMode, patch: Partial<OutputState>) => {
+    setOutputsByMode((previous) => ({
+      ...previous,
+      [mode]: { ...previous[mode], ...patch },
+    }))
+  }
+
+  const setCurrentError = (message: string | null) => {
+    updateOutput(activeSubNav, { error: message })
+  }
+
   const applyImage = async (file: File, setPreview: (value: string | null) => void, setFile: (value: File | null) => void, setMeta: (value: ImageMeta | null) => void) => {
     const validation = await validateImage(file)
     if (!validation.valid || !validation.meta) {
-      setError(validation.error || "图片校验失败")
+      setCurrentError(validation.error || "图片校验失败")
       return
     }
-    setError(null)
+    setCurrentError(null)
     setPreview(URL.createObjectURL(file))
     setFile(file)
     setMeta(validation.meta)
@@ -255,10 +284,10 @@ export default function VideoPage() {
   const applyVideo = async (file: File) => {
     const validation = await validateVideo(file)
     if (!validation.valid || !validation.meta) {
-      setError(validation.error || "视频校验失败")
+      setCurrentError(validation.error || "视频校验失败")
       return
     }
-    setError(null)
+    setCurrentError(null)
     setVideoPreview(URL.createObjectURL(file))
     setVideoFile(file)
     setVideoMeta(validation.meta)
@@ -291,7 +320,7 @@ export default function VideoPage() {
   const handleAudioChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
-    setError(null)
+    setCurrentError(null)
     setAudioPreview(URL.createObjectURL(file))
     setAudioFile(file)
   }
@@ -301,28 +330,36 @@ export default function VideoPage() {
     event.stopPropagation()
     const file = event.dataTransfer.files?.[0]
     if (!file) return
-    setError(null)
+    setCurrentError(null)
     setAudioPreview(URL.createObjectURL(file))
     setAudioFile(file)
   }
 
   const runWithProgress = async (task: () => Promise<{ videoUrl?: string }>) => {
-    setIsGenerating(true)
-    setProgress(0)
-    setResult(null)
-    setError(null)
-    const interval = window.setInterval(() => setProgress((value) => Math.min(value + 2, 90)), 1000)
+    const mode = activeSubNav
+    updateOutput(mode, { isGenerating: true, progress: 0, result: null, error: null })
+    const interval = window.setInterval(() => {
+      setOutputsByMode((previous) => ({
+        ...previous,
+        [mode]: {
+          ...previous[mode],
+          progress: Math.min(previous[mode].progress + 2, 90),
+        },
+      }))
+    }, 1000)
     try {
       const data = await task()
       window.clearInterval(interval)
-      setProgress(100)
-      setResult(data.videoUrl || null)
-      if (!data.videoUrl) setError("未获取到生成视频")
+      updateOutput(mode, {
+        progress: 100,
+        result: data.videoUrl || null,
+        error: data.videoUrl ? null : "未获取到生成视频",
+      })
     } catch (err: unknown) {
       window.clearInterval(interval)
-      setError(getErrorMessage(err, "视频生成失败"))
+      updateOutput(mode, { error: getErrorMessage(err, "视频生成失败") })
     } finally {
-      setIsGenerating(false)
+      updateOutput(mode, { isGenerating: false })
     }
   }
 
@@ -331,7 +368,7 @@ export default function VideoPage() {
 
     if (activeSubNav === "animate") {
       if (!firstFrameFile) {
-        setError("请上传首帧图片")
+        setCurrentError("请上传首帧图片")
         return
       }
       void runWithProgress(() =>
@@ -351,7 +388,7 @@ export default function VideoPage() {
     }
 
     if (!modelFile || !videoFile) {
-      setError("请上传模特图和动作参考视频")
+      setCurrentError("请上传模特图和动作参考视频")
       return
     }
     void runWithProgress(() => generateVideo({ modelImage: modelFile, motionReference: videoFile, prompt: prompt.trim() || undefined }))
@@ -451,12 +488,12 @@ export default function VideoPage() {
                 <AlertDescription className="text-sm">{displayError}</AlertDescription>
               </Alert>
             )}
-            {displayIsGenerating && <Progress value={previewMode === "loading" ? 48 : progress} className="mb-3 h-1.5 rounded-full bg-white/10" />}
-            <Button className="h-12 w-full rounded-md text-base font-medium" disabled={isGenerating || activeSubNav === "batch"} onClick={handleGenerate}>
-              {isGenerating ? (
+            {displayIsGenerating && <Progress value={previewMode === "loading" ? 48 : currentOutput.progress} className="mb-3 h-1.5 rounded-full bg-white/10" />}
+            <Button className="h-12 w-full rounded-md text-base font-medium" disabled={currentOutput.isGenerating || activeSubNav === "batch"} onClick={handleGenerate}>
+              {currentOutput.isGenerating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  生成中... {Math.round(progress)}%
+                  生成中... {Math.round(currentOutput.progress)}%
                 </>
               ) : (
                 <>
@@ -508,7 +545,7 @@ export default function VideoPage() {
                   <div>
                     <Loader2 className="mx-auto mb-4 h-9 w-9 animate-spin text-[var(--color-accent)]" />
                     <p className="text-base font-medium text-white">正在生成视频...</p>
-                    <p className="mt-2 text-sm text-white/46">{Math.round(previewMode === "loading" ? 48 : progress)}%</p>
+                    <p className="mt-2 text-sm text-white/46">{Math.round(previewMode === "loading" ? 48 : currentOutput.progress)}%</p>
                   </div>
                 </div>
               )}
@@ -535,7 +572,7 @@ export default function VideoPage() {
                       </div>
                     </div>
                   ) : (
-                    <video src={result || undefined} controls className="w-full rounded-md bg-black" />
+                    <video src={currentOutput.result || undefined} controls className="w-full rounded-md bg-black" />
                   )}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-md border border-white/10 bg-[#111318] px-4 py-3">
                     <div className="min-w-0 max-w-md">
@@ -546,8 +583,8 @@ export default function VideoPage() {
                       className="h-10 shrink-0 rounded-md px-4"
                       onClick={() => {
                         const link = document.createElement("a")
-                        if (!result) return
-                        link.href = result
+                        if (!currentOutput.result) return
+                        link.href = currentOutput.result
                         link.download = `生成视频_${Date.now()}.mp4`
                         link.click()
                       }}
