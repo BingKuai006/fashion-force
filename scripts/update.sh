@@ -98,7 +98,7 @@ update_code() {
     die "当前分支是 $current_branch，不是 main。请先切换到 main 后再更新。"
   fi
 
-  if ! git diff --quiet || ! git diff --cached --quiet; then
+  if [ -n "$(git status --porcelain)" ]; then
     die "当前项目存在未提交改动。请先提交、暂存或还原本地改动后再更新。"
   fi
 
