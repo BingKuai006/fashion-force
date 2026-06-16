@@ -645,7 +645,9 @@ export default function ClothingMotionPage() {
                   </div>
                 ) : displaySelectedFrame ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
-                    <img src={displaySelectedFrame} alt="当前首帧" className="max-h-[420px] w-full max-w-md rounded-md bg-[#ececec] object-contain" />
+                    <div className="flex aspect-[3/4] h-[min(52vh,420px)] max-h-full max-w-full items-center justify-center rounded-md bg-[#ececec] p-3">
+                      <img src={displaySelectedFrame} alt="当前首帧" className="h-full w-full object-contain" />
+                    </div>
                     <p className="mt-4 text-sm font-medium text-white">当前选中的首帧</p>
                     <p className="mt-1 text-xs text-white/42">设置视频参数后，点击左侧“生成动态视频”。</p>
                   </div>
