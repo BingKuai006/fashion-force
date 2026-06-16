@@ -170,7 +170,7 @@ export async function upscaleImage(params: {
   baseImage: File
   upscaleFactor?: number
   n?: number
-  mode?: 'white_bg' | 'upscale'
+  mode?: 'white_bg' | 'upscale' | 'white_bg_upscale'
   bgModel?: string
   upscaleModel?: string
 }) {

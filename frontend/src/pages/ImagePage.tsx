@@ -1,12 +1,11 @@
 import { useRef, useState } from "react"
 import { useLocation, useSearchParams } from "react-router-dom"
-import { Download, Expand, ImagePlus, Loader2, Sparkles, Trash2, Upload, Users } from "lucide-react"
+import { Download, Expand, ImagePlus, Loader2, Sparkles, Trash2, Upload, Users, X } from "lucide-react"
 import SideNav from "@/components/layout/SideNav"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Select } from "@/components/ui/select"
@@ -16,6 +15,7 @@ import { getPreviewMode, mockImageInfo, mockImageResults, mockManyImageResults }
 import { imageSubNavItems } from "@/shared/sideNavConfig"
 
 type ImageMode = "clothing" | "color" | "flat" | "upscale" | "multi" | "pose" | "batch"
+type UpscaleMode = "white_bg" | "upscale" | "white_bg_upscale"
 
 interface ImageInfo {
   width: number
@@ -48,6 +48,11 @@ const aspectRatioOptions = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "9:16", "1
 const genderOptions = ["女装", "男装"]
 const ageOptions = ["老人", "成人", "青少年", "大童", "中童", "小童", "幼童"]
 const clothingTypeOptions = ["上装", "下装", "套装", "连体衣", "连衣裙"]
+const upscaleModeOptions: Array<{ value: UpscaleMode; label: string; description: string }> = [
+  { value: "white_bg", label: "白底处理", description: "保留主体，清理背景" },
+  { value: "upscale", label: "高清超分", description: "提升清晰度，不改背景" },
+  { value: "white_bg_upscale", label: "白底 + 超分", description: "一键输出上架图" },
+]
 
 const modeCopy: Record<ImageMode, { title: string; description: string; action: string; empty: string }> = {
   clothing: {
@@ -291,6 +296,9 @@ export default function ImagePage() {
   const [count, setCount] = useState(1)
   const [upscaleFactor, setUpscaleFactor] = useState(2)
   const [upscaleCount, setUpscaleCount] = useState(1)
+  const [upscaleMode, setUpscaleMode] = useState<UpscaleMode>("white_bg_upscale")
+  const [bgModel, setBgModel] = useState("qwen-image-edit-plus")
+  const [upscaleModel, setUpscaleModel] = useState("wanx2.1-imageedit")
   const [selectedGender, setSelectedGender] = useState<string | null>(null)
   const [selectedAge, setSelectedAge] = useState<string | null>(null)
   const [selectedClothingType, setSelectedClothingType] = useState<string | null>(null)
@@ -396,7 +404,14 @@ export default function ImagePage() {
         setError("请上传需要超分的图片")
         return
       }
-      void runWithProgress(() => apiUpscaleImage({ baseImage: upscaleFile, upscaleFactor, n: upscaleCount }))
+      void runWithProgress(() => apiUpscaleImage({
+        baseImage: upscaleFile,
+        mode: upscaleMode,
+        upscaleFactor: upscaleMode === "white_bg" ? undefined : upscaleFactor,
+        n: upscaleCount,
+        bgModel: upscaleMode === "upscale" ? undefined : bgModel,
+        upscaleModel: upscaleMode === "white_bg" ? undefined : upscaleModel,
+      }))
       return
     }
 
@@ -557,8 +572,17 @@ export default function ImagePage() {
   const renderCommonSettings = () => (
     <>
       <section>
-        <Label className="text-sm font-medium text-white/82">提示词</Label>
-        <Input className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white placeholder:text-white/28" placeholder="补充描述风格、光线、动作或画面要求" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={500} />
+        <div className="flex items-center justify-between gap-3">
+          <Label className="text-sm font-medium text-white/82">生成要求</Label>
+          <span className="text-xs text-white/34">{prompt.length}/500</span>
+        </div>
+        <textarea
+          className="mt-2 min-h-28 w-full resize-y rounded-md border border-white/12 bg-black/18 px-3 py-3 text-sm leading-6 text-white outline-none transition-colors placeholder:text-white/28 focus:border-[var(--color-accent)]"
+          placeholder="补充描述风格、光线、动作、构图或细节要求"
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          maxLength={500}
+        />
       </section>
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
         <div>
@@ -606,32 +630,68 @@ export default function ImagePage() {
   )
 
   const renderForm = () => {
-    if (activeSubNav === "upscale") {
-      return (
-        <>
-          <UploadSlot label="上传图片 *" preview={upscalePreview} info={upscaleInfo} error={upscaleError} onChange={(event) => handleFileChange(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)} onDrop={(event) => handleDrop(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)} onClear={() => clearUpload(setUpscalePreview, setUpscaleFile, setUpscaleInfo)} />
-          <section className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-sm font-medium text-white/82">放大倍数</Label>
-              <Select className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white" value={upscaleFactor} onChange={(event) => setUpscaleFactor(Number(event.target.value))}>
-                <option value={1}>1x 保持原尺寸</option>
-                <option value={2}>2x 放大</option>
-                <option value={3}>3x 放大</option>
-                <option value={4}>4x 放大</option>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-white/82">生成数量</Label>
-              <Select className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white" value={upscaleCount} onChange={(event) => setUpscaleCount(Number(event.target.value))}>
-                <option value={1}>1 张</option>
-                <option value={2}>2 张</option>
-                <option value={4}>4 张</option>
-              </Select>
-            </div>
-          </section>
-        </>
-      )
-    }
+	    if (activeSubNav === "upscale") {
+	      return (
+	        <>
+	          <UploadSlot label="上传图片 *" preview={upscalePreview} info={upscaleInfo} error={upscaleError} onChange={(event) => handleFileChange(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)} onDrop={(event) => handleDrop(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)} onClear={() => clearUpload(setUpscalePreview, setUpscaleFile, setUpscaleInfo)} />
+	          <section>
+	            <Label className="text-sm font-medium text-white/82">处理方式</Label>
+	            <div className="mt-2 grid gap-2">
+	              {upscaleModeOptions.map((option) => (
+	                <button
+	                  key={option.value}
+	                  type="button"
+	                  className={`rounded-md border p-3 text-left transition-colors ${upscaleMode === option.value ? "border-[var(--color-accent)] bg-[var(--color-accent)]/16 text-white" : "border-white/12 bg-white/[0.04] text-white/64 hover:bg-white/[0.08] hover:text-white"}`}
+	                  onClick={() => setUpscaleMode(option.value)}
+	                >
+	                  <span className="block text-sm font-medium">{option.label}</span>
+	                  <span className="mt-1 block text-xs text-white/42">{option.description}</span>
+	                </button>
+	              ))}
+	            </div>
+	          </section>
+	          {upscaleMode !== "upscale" && (
+	            <section>
+	              <Label className="text-sm font-medium text-white/82">背景处理模型</Label>
+	              <Select className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white" value={bgModel} onChange={(event) => setBgModel(event.target.value)}>
+	                <option value="qwen-image-edit-plus">qwen-image-edit-plus</option>
+	                <option value="qwen-image-2.0">qwen-image-2.0</option>
+	                <option value="qwen-image-2.0-pro">qwen-image-2.0-pro</option>
+	              </Select>
+	            </section>
+	          )}
+	          {upscaleMode !== "white_bg" && (
+	            <section>
+	              <Label className="text-sm font-medium text-white/82">超分模型</Label>
+	              <Select className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white" value={upscaleModel} onChange={(event) => setUpscaleModel(event.target.value)}>
+	                <option value="wanx2.1-imageedit">wanx2.1-imageedit</option>
+	              </Select>
+	            </section>
+	          )}
+	          <section className="grid grid-cols-2 gap-3">
+	            {upscaleMode !== "white_bg" && (
+	              <div>
+	                <Label className="text-sm font-medium text-white/82">放大倍数</Label>
+	                <Select className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white" value={upscaleFactor} onChange={(event) => setUpscaleFactor(Number(event.target.value))}>
+	                  <option value={1}>1x 保持原尺寸</option>
+	                  <option value={2}>2x 放大</option>
+	                  <option value={3}>3x 放大</option>
+	                  <option value={4}>4x 放大</option>
+	                </Select>
+	              </div>
+	            )}
+	            <div className={upscaleMode === "white_bg" ? "col-span-2" : undefined}>
+	              <Label className="text-sm font-medium text-white/82">生成数量</Label>
+	              <Select className="mt-2 h-10 rounded-md border-white/12 bg-black/18 text-white" value={upscaleCount} onChange={(event) => setUpscaleCount(Number(event.target.value))}>
+	                <option value={1}>1 张</option>
+	                <option value={2}>2 张</option>
+	                <option value={4}>4 张</option>
+	              </Select>
+	            </div>
+	          </section>
+	        </>
+	      )
+	    }
 
     if (activeSubNav === "pose") {
       return (
@@ -690,8 +750,16 @@ export default function ImagePage() {
     <div className="ff-dark-workspace flex h-screen overflow-hidden bg-[#16191d] pt-16 text-white">
       <Dialog open={isModelLibraryOpen} onOpenChange={setIsModelLibraryOpen}>
         <DialogContent className="h-screen w-screen max-w-none rounded-none bg-[#181b20] p-0 text-white">
-          <DialogHeader className="border-b border-white/10 px-5 py-4">
+          <DialogHeader className="flex-row items-center justify-between space-y-0 border-b border-white/10 px-5 py-4 text-left">
             <DialogTitle>选择模特</DialogTitle>
+            <button
+              type="button"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/70 transition-colors hover:bg-white/12 hover:text-white"
+              title="关闭"
+              onClick={() => setIsModelLibraryOpen(false)}
+            >
+              <X className="h-4 w-4" />
+            </button>
           </DialogHeader>
           <div className="h-[calc(100vh-65px)] overflow-y-auto p-5">
             {modelLibraryLoading && <div className="py-16 text-center text-sm text-white/50">正在加载模特库...</div>}
@@ -760,7 +828,46 @@ export default function ImagePage() {
         <section className="relative h-full flex-1 overflow-hidden bg-[#181b20] p-7">
           {previewImage && (
             <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/82 p-8" onClick={() => setPreviewImage(null)}>
-              <img src={previewImage} alt="放大查看" className="max-h-[86vh] max-w-[88vw] object-contain" onClick={(event) => event.stopPropagation()} />
+              {activeSubNav === "upscale" && upscalePreview ? (
+                <div className="grid h-[86vh] w-[88vw] max-w-[1400px] grid-cols-2 overflow-hidden rounded-md border border-white/12 bg-[#111318] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+                  <div className="flex min-w-0 flex-col border-r border-white/10">
+                    <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-white/10 px-4">
+                      <span className="text-sm font-medium text-white">原图</span>
+                    </div>
+                    <div className="min-h-0 flex-1 bg-[#f3f3f0] p-4">
+                      <img src={upscalePreview} alt="原图" className="h-full w-full object-contain" />
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-col">
+                    <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-white/10 px-4">
+                      <span className="text-sm font-medium text-white">结果</span>
+                      <button
+                        type="button"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/70 transition-colors hover:bg-white/12 hover:text-white"
+                        title="关闭"
+                        onClick={() => setPreviewImage(null)}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="min-h-0 flex-1 bg-white p-4">
+                      <img src={previewImage} alt="结果" className="h-full w-full object-contain" />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="relative" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-black/45 text-white/78 transition-colors hover:bg-black/65 hover:text-white"
+                    title="关闭"
+                    onClick={() => setPreviewImage(null)}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <img src={previewImage} alt="放大查看" className="max-h-[86vh] max-w-[88vw] object-contain" />
+                </div>
+              )}
             </div>
           )}
 
@@ -818,7 +925,7 @@ export default function ImagePage() {
 
               {displayResults.length > 0 && (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
-                  {displayResults.map((url, index) => (
+	                  {displayResults.map((url, index) => (
                     <Card key={`${url}-${index}`} className="overflow-hidden rounded-md border border-white/12 bg-white/[0.04] transition-all hover:-translate-y-0.5 hover:bg-white/[0.07]">
                       <button type="button" className="block aspect-[3/4] w-full cursor-zoom-in bg-white/92" onClick={() => setPreviewImage(url)}>
                         <img src={url} alt={`生成结果 ${index + 1}`} className="h-full w-full object-contain" />
