@@ -307,6 +307,15 @@ export default function ImagePage() {
   const [results, setResults] = useState<string[]>([])
   const [resultsInfo, setResultsInfo] = useState<(ImageInfo | null)[]>([])
   const [previewImage, setPreviewImage] = useState<string | null>(null)
+  const [previewZoom, setPreviewZoom] = useState(1)
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 })
+  const previewDragRef = useRef<{ active: boolean; startX: number; startY: number; originX: number; originY: number }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  })
   const [error, setError] = useState<string | null>(null)
   const [isModelLibraryOpen, setIsModelLibraryOpen] = useState(false)
   const [modelLibrary, setModelLibrary] = useState<ModelCard[]>([])
@@ -371,6 +380,66 @@ export default function ImagePage() {
     setPreview(null)
     setFile(null)
     setInfo(null)
+  }
+
+  const resetPreviewTransform = () => {
+    setPreviewZoom(1)
+    setPreviewPan({ x: 0, y: 0 })
+    previewDragRef.current.active = false
+  }
+
+  const openPreview = (url: string) => {
+    resetPreviewTransform()
+    setPreviewImage(url)
+  }
+
+  const closePreview = () => {
+    setPreviewImage(null)
+    resetPreviewTransform()
+  }
+
+  const adjustPreviewZoom = (nextZoom: number) => {
+    const clampedZoom = Math.min(4, Math.max(0.5, nextZoom))
+    setPreviewZoom(clampedZoom)
+    if (clampedZoom <= 1) {
+      setPreviewPan({ x: 0, y: 0 })
+    }
+  }
+
+  const handlePreviewWheel = (event: React.WheelEvent) => {
+    event.preventDefault()
+    adjustPreviewZoom(previewZoom + (event.deltaY < 0 ? 0.15 : -0.15))
+  }
+
+  const handlePreviewPointerDown = (event: React.PointerEvent) => {
+    if (previewZoom <= 1) return
+    previewDragRef.current = {
+      active: true,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: previewPan.x,
+      originY: previewPan.y,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handlePreviewPointerMove = (event: React.PointerEvent) => {
+    const drag = previewDragRef.current
+    if (!drag.active) return
+    setPreviewPan({
+      x: drag.originX + event.clientX - drag.startX,
+      y: drag.originY + event.clientY - drag.startY,
+    })
+  }
+
+  const handlePreviewPointerUp = (event: React.PointerEvent) => {
+    previewDragRef.current.active = false
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const previewTransform = {
+    transform: `translate3d(${previewPan.x}px, ${previewPan.y}px, 0) scale(${previewZoom})`,
+    cursor: previewZoom > 1 ? "grab" : "zoom-in",
   }
 
   const runWithProgress = async (task: () => Promise<{ images?: string[] }>) => {
@@ -827,49 +896,78 @@ export default function ImagePage() {
 
         <section className="relative h-full flex-1 overflow-hidden bg-[#181b20] p-7">
           {previewImage && (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/82 p-6" onClick={() => setPreviewImage(null)}>
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/82 p-6" onClick={closePreview}>
               {activeSubNav === "upscale" && upscalePreview ? (
                 <div className="grid h-full max-h-[calc(100vh-48px)] w-full max-w-[1440px] grid-cols-2 overflow-hidden rounded-md border border-white/12 bg-[#111318] shadow-2xl" onClick={(event) => event.stopPropagation()}>
                   <div className="flex min-w-0 flex-col border-r border-white/10">
                     <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-white/10 px-4">
                       <span className="text-sm font-medium text-white">原图</span>
+                      <span className="text-xs text-white/42">{Math.round(previewZoom * 100)}%</span>
                     </div>
-                    <div className="flex min-h-0 flex-1 items-center justify-center bg-[#f3f3f0] p-5">
+                    <div
+                      className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#f3f3f0] p-5"
+                      onWheel={handlePreviewWheel}
+                      onPointerDown={handlePreviewPointerDown}
+                      onPointerMove={handlePreviewPointerMove}
+                      onPointerUp={handlePreviewPointerUp}
+                      onPointerCancel={handlePreviewPointerUp}
+                    >
                       <div className="flex aspect-[3/4] h-full max-h-full max-w-full items-center justify-center">
-                        <img src={upscalePreview} alt="原图" className="max-h-full max-w-full object-contain" />
+                        <img src={upscalePreview} alt="原图" className="max-h-full max-w-full select-none object-contain transition-transform duration-75" draggable={false} style={previewTransform} />
                       </div>
                     </div>
                   </div>
                   <div className="flex min-w-0 flex-col">
                     <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-white/10 px-4">
                       <span className="text-sm font-medium text-white">结果</span>
-                      <button
-                        type="button"
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/70 transition-colors hover:bg-white/12 hover:text-white"
-                        title="关闭"
-                        onClick={() => setPreviewImage(null)}
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button type="button" className="h-8 rounded-md border border-white/12 bg-white/8 px-3 text-sm text-white/70 transition-colors hover:bg-white/12 hover:text-white" onClick={() => adjustPreviewZoom(previewZoom - 0.25)}>-</button>
+                        <button type="button" className="h-8 rounded-md border border-white/12 bg-white/8 px-3 text-xs text-white/70 transition-colors hover:bg-white/12 hover:text-white" onClick={resetPreviewTransform}>重置</button>
+                        <button type="button" className="h-8 rounded-md border border-white/12 bg-white/8 px-3 text-sm text-white/70 transition-colors hover:bg-white/12 hover:text-white" onClick={() => adjustPreviewZoom(previewZoom + 0.25)}>+</button>
+                        <button type="button" className="flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/70 transition-colors hover:bg-white/12 hover:text-white" title="关闭" onClick={closePreview}>
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex min-h-0 flex-1 items-center justify-center bg-white p-5">
+                    <div
+                      className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-white p-5"
+                      onWheel={handlePreviewWheel}
+                      onPointerDown={handlePreviewPointerDown}
+                      onPointerMove={handlePreviewPointerMove}
+                      onPointerUp={handlePreviewPointerUp}
+                      onPointerCancel={handlePreviewPointerUp}
+                    >
                       <div className="flex aspect-[3/4] h-full max-h-full max-w-full items-center justify-center">
-                        <img src={previewImage} alt="结果" className="max-h-full max-w-full object-contain" />
+                        <img src={previewImage} alt="结果" className="max-h-full max-w-full select-none object-contain transition-transform duration-75" draggable={false} style={previewTransform} />
                       </div>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="relative" onClick={(event) => event.stopPropagation()}>
+                  <div className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-md border border-white/12 bg-black/45 p-1">
+                    <button type="button" className="h-8 rounded px-3 text-sm text-white/78 transition-colors hover:bg-white/12 hover:text-white" onClick={() => adjustPreviewZoom(previewZoom - 0.25)}>-</button>
+                    <button type="button" className="h-8 rounded px-3 text-xs text-white/78 transition-colors hover:bg-white/12 hover:text-white" onClick={resetPreviewTransform}>{Math.round(previewZoom * 100)}%</button>
+                    <button type="button" className="h-8 rounded px-3 text-sm text-white/78 transition-colors hover:bg-white/12 hover:text-white" onClick={() => adjustPreviewZoom(previewZoom + 0.25)}>+</button>
+                  </div>
                   <button
                     type="button"
                     className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-black/45 text-white/78 transition-colors hover:bg-black/65 hover:text-white"
                     title="关闭"
-                    onClick={() => setPreviewImage(null)}
+                    onClick={closePreview}
                   >
                     <X className="h-4 w-4" />
                   </button>
-                  <img src={previewImage} alt="放大查看" className="max-h-[86vh] max-w-[88vw] object-contain" />
+                  <div
+                    className="flex max-h-[86vh] max-w-[88vw] items-center justify-center overflow-hidden"
+                    onWheel={handlePreviewWheel}
+                    onPointerDown={handlePreviewPointerDown}
+                    onPointerMove={handlePreviewPointerMove}
+                    onPointerUp={handlePreviewPointerUp}
+                    onPointerCancel={handlePreviewPointerUp}
+                  >
+                    <img src={previewImage} alt="放大查看" className="max-h-[86vh] max-w-[88vw] select-none object-contain transition-transform duration-75" draggable={false} style={previewTransform} />
+                  </div>
                 </div>
               )}
             </div>
@@ -931,7 +1029,7 @@ export default function ImagePage() {
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
 	                  {displayResults.map((url, index) => (
                     <Card key={`${url}-${index}`} className="overflow-hidden rounded-md border border-white/12 bg-white/[0.04] transition-all hover:-translate-y-0.5 hover:bg-white/[0.07]">
-                      <button type="button" className="block aspect-[3/4] w-full cursor-zoom-in bg-white/92" onClick={() => setPreviewImage(url)}>
+                      <button type="button" className="block aspect-[3/4] w-full cursor-zoom-in bg-white/92" onClick={() => openPreview(url)}>
                         <img src={url} alt={`生成结果 ${index + 1}`} className="h-full w-full object-contain" />
                       </button>
                       <div className="border-t border-white/10 p-3">
@@ -945,7 +1043,7 @@ export default function ImagePage() {
                           </p>
                         )}
                         <div className="mt-3 flex gap-2">
-                          <Button variant="outline" size="sm" className="h-9 flex-1 rounded-md border-white/14 bg-white/6 text-white hover:bg-white/10" onClick={() => setPreviewImage(url)}>
+                          <Button variant="outline" size="sm" className="h-9 flex-1 rounded-md border-white/14 bg-white/6 text-white hover:bg-white/10" onClick={() => openPreview(url)}>
                             <Expand className="h-4 w-4" />
                             预览
                           </Button>
