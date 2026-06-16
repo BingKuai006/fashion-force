@@ -111,14 +111,14 @@ EOF
 build_server() {
   log "安装并构建后端..."
   cd "$APP_DIR/server"
-  npm ci
+  npm ci --include=dev
   npm run build
 }
 
 build_frontend() {
   log "安装并构建前端..."
   cd "$APP_DIR/frontend"
-  npm ci
+  npm ci --include=dev
   npm run build
 }
 
