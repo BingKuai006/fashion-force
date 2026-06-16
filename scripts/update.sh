@@ -59,10 +59,13 @@ has_valid_dashscope_key() {
   while IFS='=' read -r key value; do
     case "$key" in
       DASHSCOPE_API_KEY|DASHSCOPE_API_KEY_[0-9]*)
+        value="${value%$'\r'}"
         value="${value%\"}"
         value="${value#\"}"
         value="${value%\'}"
         value="${value#\'}"
+        value="${value#"${value%%[![:space:]]*}"}"
+        value="${value%"${value##*[![:space:]]}"}"
         if [ -n "$value" ] && [ "$value" != "$PLACEHOLDER_KEY" ]; then
           return 0
         fi
@@ -93,6 +96,10 @@ update_code() {
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
   if [ "$current_branch" != "main" ]; then
     die "当前分支是 $current_branch，不是 main。请先切换到 main 后再更新。"
+  fi
+
+  if ! git diff --quiet || ! git diff --cached --quiet; then
+    die "当前项目存在未提交改动。请先提交、暂存或还原本地改动后再更新。"
   fi
 
   log "拉取 GitHub 最新代码..."

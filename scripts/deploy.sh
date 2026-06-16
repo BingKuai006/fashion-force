@@ -73,10 +73,13 @@ has_valid_dashscope_key() {
   while IFS='=' read -r key value; do
     case "$key" in
       DASHSCOPE_API_KEY|DASHSCOPE_API_KEY_[0-9]*)
+        value="${value%$'\r'}"
         value="${value%\"}"
         value="${value#\"}"
         value="${value%\'}"
         value="${value#\'}"
+        value="${value#"${value%%[![:space:]]*}"}"
+        value="${value%"${value##*[![:space:]]}"}"
         if [ -n "$value" ] && [ "$value" != "$PLACEHOLDER_KEY" ]; then
           return 0
         fi
