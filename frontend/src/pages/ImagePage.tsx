@@ -827,15 +827,17 @@ export default function ImagePage() {
 
         <section className="relative h-full flex-1 overflow-hidden bg-[#181b20] p-7">
           {previewImage && (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/82 p-8" onClick={() => setPreviewImage(null)}>
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/82 p-6" onClick={() => setPreviewImage(null)}>
               {activeSubNav === "upscale" && upscalePreview ? (
-                <div className="grid h-[86vh] w-[88vw] max-w-[1400px] grid-cols-2 overflow-hidden rounded-md border border-white/12 bg-[#111318] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+                <div className="grid h-full max-h-[calc(100vh-48px)] w-full max-w-[1440px] grid-cols-2 overflow-hidden rounded-md border border-white/12 bg-[#111318] shadow-2xl" onClick={(event) => event.stopPropagation()}>
                   <div className="flex min-w-0 flex-col border-r border-white/10">
                     <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-white/10 px-4">
                       <span className="text-sm font-medium text-white">原图</span>
                     </div>
-                    <div className="min-h-0 flex-1 bg-[#f3f3f0] p-4">
-                      <img src={upscalePreview} alt="原图" className="h-full w-full object-contain" />
+                    <div className="flex min-h-0 flex-1 items-center justify-center bg-[#f3f3f0] p-5">
+                      <div className="flex aspect-[3/4] h-full max-h-full max-w-full items-center justify-center">
+                        <img src={upscalePreview} alt="原图" className="max-h-full max-w-full object-contain" />
+                      </div>
                     </div>
                   </div>
                   <div className="flex min-w-0 flex-col">
@@ -850,8 +852,10 @@ export default function ImagePage() {
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="min-h-0 flex-1 bg-white p-4">
-                      <img src={previewImage} alt="结果" className="h-full w-full object-contain" />
+                    <div className="flex min-h-0 flex-1 items-center justify-center bg-white p-5">
+                      <div className="flex aspect-[3/4] h-full max-h-full max-w-full items-center justify-center">
+                        <img src={previewImage} alt="结果" className="max-h-full max-w-full object-contain" />
+                      </div>
                     </div>
                   </div>
                 </div>
