@@ -49,13 +49,13 @@ function restoreAxios() {
 }
 
 function assertPlainBody(call: CapturedCall) {
-  assert.equal(call.body instanceof FormData, false, '文生图请求不应使用 FormData')
+  assert.equal(call.body instanceof FormData, false, 'text-to-image request should not use FormData')
   assert.equal(typeof call.body, 'object')
   return call.body as Record<string, unknown>
 }
 
 function assertFormBody(call: CapturedCall) {
-  assert.equal(call.body instanceof FormData, true, '图片编辑请求必须使用 FormData')
+  assert.equal(call.body instanceof FormData, true, 'image edit request must use FormData')
   return call.body as FormData
 }
 
@@ -65,7 +65,7 @@ async function testTextToImageAllLoopsAndOmitsUnsupportedParams() {
 
   const result = await provider.generateImage({
     model: 'gpt-image-2-all',
-    prompt: '生成一张电商商品图',
+    prompt: 'generate ecommerce product image',
     width: 1024,
     height: 1024,
     count: 3,
@@ -76,16 +76,16 @@ async function testTextToImageAllLoopsAndOmitsUnsupportedParams() {
     'https://example.test/generated-2.png',
     'https://example.test/generated-3.png',
   ])
-  assert.equal(calls.length, 3, 'gpt-image-2-all 多张生成应循环调用')
+  assert.equal(calls.length, 3, 'gpt-image-2-all text-to-image should loop for count')
   for (const call of calls) {
     assert.equal(call.url, 'https://api.apiyi.com/v1/images/generations')
     assert.equal(call.headers['Content-Type'], 'application/json')
     const body = assertPlainBody(call)
     assert.equal(body.model, 'gpt-image-2-all')
     assert.equal(body.response_format, 'url')
-    assert.equal('size' in body, false, 'gpt-image-2-all 不应传 size')
-    assert.equal('n' in body, false, 'APIYI gpt-image-2 不应传 n')
-    assert.equal('quality' in body, false, 'APIYI gpt-image-2 不应传 quality')
+    assert.equal('size' in body, false, 'gpt-image-2-all should omit size')
+    assert.equal('n' in body, false, 'APIYI gpt-image-2 should omit n')
+    assert.equal('quality' in body, false, 'APIYI gpt-image-2 should omit quality')
   }
 }
 
@@ -95,7 +95,7 @@ async function testTextToImageVipKeepsSizeOnly() {
 
   await provider.generateImage({
     model: 'gpt-image-2-vip',
-    prompt: '生成一张电商商品图',
+    prompt: 'generate ecommerce product image',
     width: 1024,
     height: 1024,
     size: '2048x2048',
@@ -115,9 +115,9 @@ async function testImageEditUsesMultipartAndImageOrder() {
   resetCalls()
   const provider = createProvider()
 
-  await provider.generateImage({
+  const result = await provider.generateImage({
     model: 'gpt-image-2-all',
-    prompt: '把图1模特穿上图2衣服，放到图3场景',
+    prompt: 'put the model in image 1 into clothing from image 2 and scene from image 3',
     width: 1024,
     height: 1024,
     count: 2,
@@ -129,21 +129,51 @@ async function testImageEditUsesMultipartAndImageOrder() {
     imageOrder: ['model', 'clothing', 'scene'],
   })
 
-  assert.equal(calls.length, 2, '图片编辑多张生成应循环调用')
+  assert.deepEqual(result, [
+    'https://example.test/generated-1.png',
+    'https://example.test/generated-2.png',
+  ])
+  assert.equal(calls.length, 2, 'image edit should loop for count')
   for (const call of calls) {
     assert.equal(call.url, 'https://api.apiyi.com/v1/images/edits')
     assert.equal(call.headers['Authorization'], 'Bearer test-key')
-    assert.equal('Content-Type' in call.headers, false, 'multipart 请求不应手动固定 Content-Type')
+    assert.equal('Content-Type' in call.headers, false, 'multipart request should not set Content-Type manually')
     const form = assertFormBody(call)
     const entries = Array.from(form.entries())
     assert.deepEqual(entries.filter(([key]) => key === 'model').map(([, value]) => value), ['gpt-image-2-all'])
-    assert.deepEqual(entries.filter(([key]) => key === 'prompt').map(([, value]) => value), ['把图1模特穿上图2衣服，放到图3场景'])
+    assert.deepEqual(entries.filter(([key]) => key === 'prompt').map(([, value]) => value), ['put the model in image 1 into clothing from image 2 and scene from image 3'])
     assert.deepEqual(entries.filter(([key]) => key === 'response_format').map(([, value]) => value), ['url'])
     assert.equal(entries.filter(([key]) => key === 'image').length, 3)
-    assert.equal(entries.some(([key]) => key === 'size'), false, 'gpt-image-2-all 编辑接口不应传 size')
+    assert.equal(entries.some(([key]) => key === 'size'), false, 'gpt-image-2-all image edit should omit size')
     assert.equal(entries.some(([key]) => key === 'n'), false)
     assert.equal(entries.some(([key]) => key === 'quality'), false)
   }
+}
+
+async function testImageEditMergesFourSingleImageResponses() {
+  resetCalls()
+  const provider = createProvider()
+
+  const result = await provider.generateImage({
+    model: 'gpt-image-2-all',
+    prompt: 'generate four product images',
+    width: 1024,
+    height: 1024,
+    count: 4,
+    images: {
+      model: 'data:image/png;base64,bW9kZWw=',
+      clothing: 'data:image/png;base64,Y2xvdGhpbmc=',
+    },
+    imageOrder: ['model', 'clothing'],
+  })
+
+  assert.equal(calls.length, 4, 'count=4 should call the image edit endpoint four times')
+  assert.deepEqual(result, [
+    'https://example.test/generated-1.png',
+    'https://example.test/generated-2.png',
+    'https://example.test/generated-3.png',
+    'https://example.test/generated-4.png',
+  ])
 }
 
 async function testImageEditVipIncludesSize() {
@@ -152,7 +182,7 @@ async function testImageEditVipIncludesSize() {
 
   await provider.generateImage({
     model: 'gpt-image-2-vip',
-    prompt: '把图1模特穿上图2衣服',
+    prompt: 'put model into clothing',
     width: 1024,
     height: 1024,
     size: '2048x2048',
@@ -178,8 +208,9 @@ async function run() {
     await testTextToImageAllLoopsAndOmitsUnsupportedParams()
     await testTextToImageVipKeepsSizeOnly()
     await testImageEditUsesMultipartAndImageOrder()
+    await testImageEditMergesFourSingleImageResponses()
     await testImageEditVipIncludesSize()
-    console.log('✅ APIYI provider routing tests passed')
+    console.log('APIYI provider routing tests passed')
   } finally {
     restoreAxios()
   }

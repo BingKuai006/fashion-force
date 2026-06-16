@@ -80,13 +80,17 @@ export class OpenAICompatibleProvider implements AIProvider {
     const results: string[] = []
 
     for (let i = 0; i < count; i++) {
+      console.log(`[${this.name}] APIYI gpt-image-2 第 ${i + 1}/${count} 次生成开始`)
       const batch = images.length > 0
         ? await this.postApiyiImageEdit(options, apiKey, images)
         : await this.postApiyiTextToImage(options, apiKey)
       results.push(...batch)
+      console.log(`[${this.name}] APIYI gpt-image-2 第 ${i + 1}/${count} 次返回 ${batch.length} 张，累计 ${results.length} 张`)
     }
 
-    return results.slice(0, count)
+    const slicedResults = results.slice(0, count)
+    console.log(`[${this.name}] APIYI gpt-image-2 最终返回 ${slicedResults.length}/${count} 张`)
+    return slicedResults
   }
 
   private async postApiyiTextToImage(options: GenerateImageOptions, apiKey: string): Promise<string[]> {
