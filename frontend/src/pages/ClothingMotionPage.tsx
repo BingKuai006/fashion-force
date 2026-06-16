@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { Download, FileVideo, ImagePlus, Loader2, Play, Shirt, Sparkles, Upload, Wand2, X } from "lucide-react"
+import { Download, Expand, FileVideo, ImagePlus, Loader2, Play, Shirt, Sparkles, Upload, Wand2, X } from "lucide-react"
 import SideNav, { type NavItem } from "@/components/layout/SideNav"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -169,6 +169,17 @@ export default function ClothingMotionPage() {
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [loadedFrames, setLoadedFrames] = useState<Record<string, boolean>>({})
+  const [previewFrame, setPreviewFrame] = useState<string | null>(null)
+  const [previewZoom, setPreviewZoom] = useState(1)
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 })
+  const previewDragRef = useRef<{ active: boolean; startX: number; startY: number; originX: number; originY: number }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  })
   const previewShowsFrames = previewMode === "results" || previewMode === "many" || previewMode === "video-loading" || previewMode === "video-results"
   const previewImageResults = previewMode === "many" ? mockManyImageResults : previewShowsFrames ? mockImageResults : []
   const displayImageResults = previewImageResults.length ? previewImageResults : previewMode ? [] : imageResults
@@ -177,6 +188,66 @@ export default function ClothingMotionPage() {
   const displayIsGeneratingVideo = previewMode === "video-loading" || (!previewMode && isGeneratingVideo)
   const displayHasVideoResult = previewMode === "video-results" || (!previewMode && !!videoResult)
   const displayError = previewMode === "error" ? "预览错误：换衣首帧生成失败，请检查服装图和模特图。" : error
+
+  const resetPreviewTransform = () => {
+    setPreviewZoom(1)
+    setPreviewPan({ x: 0, y: 0 })
+    previewDragRef.current.active = false
+  }
+
+  const openPreview = (url: string) => {
+    resetPreviewTransform()
+    setPreviewFrame(url)
+  }
+
+  const closePreview = () => {
+    setPreviewFrame(null)
+    resetPreviewTransform()
+  }
+
+  const adjustPreviewZoom = (nextZoom: number) => {
+    const clampedZoom = Math.min(4, Math.max(0.5, nextZoom))
+    setPreviewZoom(clampedZoom)
+    if (clampedZoom <= 1) {
+      setPreviewPan({ x: 0, y: 0 })
+    }
+  }
+
+  const handlePreviewWheel = (event: React.WheelEvent) => {
+    event.preventDefault()
+    adjustPreviewZoom(previewZoom + (event.deltaY < 0 ? 0.15 : -0.15))
+  }
+
+  const handlePreviewPointerDown = (event: React.PointerEvent) => {
+    if (previewZoom <= 1) return
+    previewDragRef.current = {
+      active: true,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: previewPan.x,
+      originY: previewPan.y,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handlePreviewPointerMove = (event: React.PointerEvent) => {
+    const drag = previewDragRef.current
+    if (!drag.active) return
+    setPreviewPan({
+      x: drag.originX + event.clientX - drag.startX,
+      y: drag.originY + event.clientY - drag.startY,
+    })
+  }
+
+  const handlePreviewPointerUp = (event: React.PointerEvent) => {
+    previewDragRef.current.active = false
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const previewTransform = {
+    transform: `translate3d(${previewPan.x}px, ${previewPan.y}px, 0) scale(${previewZoom})`,
+    cursor: previewZoom > 1 ? "grab" : "zoom-in",
+  }
 
   const handleImageFile = async (
     file: File,
@@ -221,6 +292,7 @@ export default function ClothingMotionPage() {
     setImageResults([])
     setSelectedFrame(null)
     setVideoResult(null)
+    setLoadedFrames({})
 
     const timer = window.setInterval(() => {
       setImageProgress((value) => Math.min(value + 3, 92))
@@ -645,9 +717,14 @@ export default function ClothingMotionPage() {
                   </div>
                 ) : displaySelectedFrame ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
-                    <div className="flex aspect-[3/4] h-[min(52vh,420px)] max-h-full max-w-full items-center justify-center rounded-md bg-[#ececec] p-3">
+                    <button
+                      type="button"
+                      className="group flex aspect-[3/4] h-[min(52vh,420px)] max-h-full max-w-full appearance-none items-center justify-center overflow-hidden rounded-md border-0 bg-transparent p-0 [cursor:zoom-in]"
+                      style={{ cursor: "zoom-in" }}
+                      onClick={() => openPreview(displaySelectedFrame)}
+                    >
                       <img src={displaySelectedFrame} alt="当前首帧" className="h-full w-full object-contain" />
-                    </div>
+                    </button>
                     <p className="mt-4 text-sm font-medium text-white">当前选中的首帧</p>
                     <p className="mt-1 text-xs text-white/42">设置视频参数后，点击左侧“生成动态视频”。</p>
                   </div>
@@ -693,12 +770,33 @@ export default function ClothingMotionPage() {
                         key={url}
                         type="button"
                         onClick={() => setSelectedFrame(url)}
-                        className={`overflow-hidden rounded-md border bg-white/[0.04] text-left transition ${
+                        className={`group overflow-hidden rounded-md border bg-white/[0.04] text-left transition ${
                           displaySelectedFrame === url ? "border-[#8b5cf6] shadow-[0_0_0_1px_#8b5cf6]" : "border-white/10 hover:border-white/25"
                         }`}
                       >
-                        <div className="flex aspect-[3/4] items-center justify-center bg-[#ececec]">
-                          <img src={url} alt={`换衣结果 ${index + 1}`} className="h-full w-full object-contain" />
+                        <div className="relative flex aspect-[3/4] items-center justify-center bg-[#1b1e24]">
+                            {!loadedFrames[url] && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-white/[0.04] text-xs text-white/42">
+                                加载中
+                              </div>
+                            )}
+                          <img
+                            src={url}
+                            alt={`换衣结果 ${index + 1}`}
+                            className={`h-full w-full object-contain transition-opacity duration-200 ${loadedFrames[url] ? "opacity-100" : "opacity-0"}`}
+                            onLoad={() => setLoadedFrames((previous) => ({ ...previous, [url]: true }))}
+                          />
+                          <button
+                            type="button"
+                            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/12 bg-black/45 text-white/70 opacity-0 transition hover:bg-black/65 hover:text-white group-hover:opacity-100"
+                            title="放大预览"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              openPreview(url)
+                            }}
+                          >
+                            <Expand className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                         <div className="px-2 py-2">
                           <div className="flex items-center justify-between gap-2">
@@ -715,6 +813,36 @@ export default function ClothingMotionPage() {
           </div>
         </section>
       </main>
+
+      {previewFrame && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/82 p-6" onClick={closePreview}>
+          <div className="relative" onClick={(event) => event.stopPropagation()}>
+            <div className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-md border border-white/12 bg-black/45 p-1">
+              <button type="button" className="h-8 rounded px-3 text-sm text-white/78 transition-colors hover:bg-white/12 hover:text-white" onClick={() => adjustPreviewZoom(previewZoom - 0.25)}>-</button>
+              <button type="button" className="h-8 rounded px-3 text-xs text-white/78 transition-colors hover:bg-white/12 hover:text-white" onClick={resetPreviewTransform}>{Math.round(previewZoom * 100)}%</button>
+              <button type="button" className="h-8 rounded px-3 text-sm text-white/78 transition-colors hover:bg-white/12 hover:text-white" onClick={() => adjustPreviewZoom(previewZoom + 0.25)}>+</button>
+            </div>
+            <button
+              type="button"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-black/45 text-white/78 transition-colors hover:bg-black/65 hover:text-white"
+              title="关闭"
+              onClick={closePreview}
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div
+              className="flex max-h-[86vh] max-w-[88vw] items-center justify-center overflow-hidden"
+              onWheel={handlePreviewWheel}
+              onPointerDown={handlePreviewPointerDown}
+              onPointerMove={handlePreviewPointerMove}
+              onPointerUp={handlePreviewPointerUp}
+              onPointerCancel={handlePreviewPointerUp}
+            >
+              <img src={previewFrame} alt="放大查看首帧" className="max-h-[86vh] max-w-[88vw] select-none object-contain transition-transform duration-75" draggable={false} style={previewTransform} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
