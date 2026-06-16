@@ -29,6 +29,7 @@ interface UploadSlotProps {
   hint?: string
   preview: string | null
   info: ImageInfo | null
+  originLabel?: string | null
   error?: string | null
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void
   onDrop: (event: React.DragEvent) => void
@@ -169,14 +170,14 @@ function validateResultImage(url: string): Promise<{ info?: ImageInfo }> {
   })
 }
 
-function UploadSlot({ label, hint = "拖拽或点击上传 JPG / PNG，最大 10MB", preview, info, error, onChange, onDrop, onClear, onSelectModel }: UploadSlotProps) {
+function UploadSlot({ label, hint = "拖拽或点击上传 JPG / PNG，最大 10MB", preview, info, originLabel, error, onChange, onDrop, onClear, onSelectModel }: UploadSlotProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
         <Label className="text-sm font-medium text-white/82">{label}</Label>
-        {preview && <span className="text-xs text-emerald-400">已上传</span>}
+        {preview && <span className="text-xs text-emerald-400">{originLabel ? `沿用自 ${originLabel}` : "已上传"}</span>}
       </div>
       {error && (
         <Alert variant="destructive" className="mt-2 rounded-md py-2">
@@ -283,6 +284,11 @@ export default function ImagePage() {
   const [modelInfo, setModelInfo] = useState<ImageInfo | null>(null)
   const [upscaleInfo, setUpscaleInfo] = useState<ImageInfo | null>(null)
   const [secondClothingInfo, setSecondClothingInfo] = useState<ImageInfo | null>(null)
+  const [clothingOrigin, setClothingOrigin] = useState<ImageMode | null>(null)
+  const [sceneOrigin, setSceneOrigin] = useState<ImageMode | null>(null)
+  const [modelOrigin, setModelOrigin] = useState<ImageMode | null>(null)
+  const [upscaleOrigin, setUpscaleOrigin] = useState<ImageMode | null>(null)
+  const [secondClothingOrigin, setSecondClothingOrigin] = useState<ImageMode | null>(null)
   const [clothingError, setClothingError] = useState<string | null>(null)
   const [sceneError, setSceneError] = useState<string | null>(null)
   const [modelError, setModelError] = useState<string | null>(null)
@@ -332,13 +338,15 @@ export default function ImagePage() {
   const displayIsGenerating = previewMode === "loading" || (!previewMode && isGenerating)
   const displayError = previewMode === "error" ? "预览错误：生成服务返回异常，请调整素材或稍后重试。" : error
   const copy = modeCopy[activeSubNav]
+  const inheritedFrom = (origin: ImageMode | null) => origin && origin !== activeSubNav ? modeCopy[origin].title : null
 
   const applyImage = async (
     file: File,
     setPreview: (value: string | null) => void,
     setFile: (value: File | null) => void,
     setInfo: (value: ImageInfo | null) => void,
-    setUploadError: (value: string | null) => void
+    setUploadError: (value: string | null) => void,
+    setOrigin?: (value: ImageMode | null) => void
   ) => {
     const validation = await validateImage(file)
     if (!validation.valid || !validation.info) {
@@ -350,6 +358,7 @@ export default function ImagePage() {
     setPreview(URL.createObjectURL(file))
     setFile(file)
     setInfo(validation.info)
+    setOrigin?.(activeSubNav)
   }
 
   const handleFileChange = (
@@ -357,10 +366,11 @@ export default function ImagePage() {
     setPreview: (value: string | null) => void,
     setFile: (value: File | null) => void,
     setInfo: (value: ImageInfo | null) => void,
-    setUploadError: (value: string | null) => void
+    setUploadError: (value: string | null) => void,
+    setOrigin?: (value: ImageMode | null) => void
   ) => {
     const file = event.target.files?.[0]
-    if (file) void applyImage(file, setPreview, setFile, setInfo, setUploadError)
+    if (file) void applyImage(file, setPreview, setFile, setInfo, setUploadError, setOrigin)
   }
 
   const handleDrop = (
@@ -368,18 +378,20 @@ export default function ImagePage() {
     setPreview: (value: string | null) => void,
     setFile: (value: File | null) => void,
     setInfo: (value: ImageInfo | null) => void,
-    setUploadError: (value: string | null) => void
+    setUploadError: (value: string | null) => void,
+    setOrigin?: (value: ImageMode | null) => void
   ) => {
     event.preventDefault()
     event.stopPropagation()
     const file = event.dataTransfer.files?.[0]
-    if (file) void applyImage(file, setPreview, setFile, setInfo, setUploadError)
+    if (file) void applyImage(file, setPreview, setFile, setInfo, setUploadError, setOrigin)
   }
 
-  const clearUpload = (setPreview: (value: string | null) => void, setFile: (value: File | null) => void, setInfo: (value: ImageInfo | null) => void) => {
+  const clearUpload = (setPreview: (value: string | null) => void, setFile: (value: File | null) => void, setInfo: (value: ImageInfo | null) => void, setOrigin?: (value: ImageMode | null) => void) => {
     setPreview(null)
     setFile(null)
     setInfo(null)
+    setOrigin?.(null)
   }
 
   const resetPreviewTransform = () => {
@@ -589,7 +601,7 @@ export default function ImagePage() {
       if (!response.ok) throw new Error("模特图片下载失败")
       const blob = await response.blob()
       const file = new File([blob], `${modelItem.name}.${blob.type === "image/png" ? "png" : "jpg"}`, { type: blob.type || "image/jpeg" })
-      await applyImage(file, setModelPreview, setModelFile, setModelInfo, setModelError)
+      await applyImage(file, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)
       setIsModelLibraryOpen(false)
     } catch (err: unknown) {
       setError(getErrorMessage(err, "选择模特失败"))
@@ -702,7 +714,7 @@ export default function ImagePage() {
 	    if (activeSubNav === "upscale") {
 	      return (
 	        <>
-	          <UploadSlot label="上传图片 *" preview={upscalePreview} info={upscaleInfo} error={upscaleError} onChange={(event) => handleFileChange(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)} onDrop={(event) => handleDrop(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError)} onClear={() => clearUpload(setUpscalePreview, setUpscaleFile, setUpscaleInfo)} />
+	          <UploadSlot label="上传图片 *" preview={upscalePreview} info={upscaleInfo} originLabel={inheritedFrom(upscaleOrigin)} error={upscaleError} onChange={(event) => handleFileChange(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError, setUpscaleOrigin)} onDrop={(event) => handleDrop(event, setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleError, setUpscaleOrigin)} onClear={() => clearUpload(setUpscalePreview, setUpscaleFile, setUpscaleInfo, setUpscaleOrigin)} />
 	          <section>
 	            <Label className="text-sm font-medium text-white/82">处理方式</Label>
 	            <div className="mt-2 grid gap-2">
@@ -765,7 +777,7 @@ export default function ImagePage() {
     if (activeSubNav === "pose") {
       return (
         <>
-          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)} onSelectModel={openModelLibrary} />
+          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} originLabel={inheritedFrom(modelOrigin)} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo, setModelOrigin)} onSelectModel={openModelLibrary} />
           {renderCommonSettings()}
         </>
       )
@@ -774,11 +786,11 @@ export default function ImagePage() {
     if (activeSubNav === "multi") {
       return (
         <>
-          <UploadSlot label="服装图 01 *" preview={clothingPreview} info={clothingInfo} error={clothingError} onChange={(event) => handleFileChange(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)} onDrop={(event) => handleDrop(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)} onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)} />
-          <UploadSlot label="服装图 02 *" preview={secondClothingPreview} info={secondClothingInfo} error={secondClothingError} onChange={(event) => handleFileChange(event, setSecondClothingPreview, setSecondClothingFile, setSecondClothingInfo, setSecondClothingError)} onDrop={(event) => handleDrop(event, setSecondClothingPreview, setSecondClothingFile, setSecondClothingInfo, setSecondClothingError)} onClear={() => clearUpload(setSecondClothingPreview, setSecondClothingFile, setSecondClothingInfo)} />
+          <UploadSlot label="服装图 01 *" preview={clothingPreview} info={clothingInfo} originLabel={inheritedFrom(clothingOrigin)} error={clothingError} onChange={(event) => handleFileChange(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError, setClothingOrigin)} onDrop={(event) => handleDrop(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError, setClothingOrigin)} onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo, setClothingOrigin)} />
+          <UploadSlot label="服装图 02 *" preview={secondClothingPreview} info={secondClothingInfo} originLabel={inheritedFrom(secondClothingOrigin)} error={secondClothingError} onChange={(event) => handleFileChange(event, setSecondClothingPreview, setSecondClothingFile, setSecondClothingInfo, setSecondClothingError, setSecondClothingOrigin)} onDrop={(event) => handleDrop(event, setSecondClothingPreview, setSecondClothingFile, setSecondClothingInfo, setSecondClothingError, setSecondClothingOrigin)} onClear={() => clearUpload(setSecondClothingPreview, setSecondClothingFile, setSecondClothingInfo, setSecondClothingOrigin)} />
           {renderClassification(true)}
-          <UploadSlot label="场景参考图 *" preview={scenePreview} info={sceneInfo} error={sceneError} onChange={(event) => handleFileChange(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError)} onDrop={(event) => handleDrop(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError)} onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo)} />
-          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)} onSelectModel={openModelLibrary} />
+          <UploadSlot label="场景参考图 *" preview={scenePreview} info={sceneInfo} originLabel={inheritedFrom(sceneOrigin)} error={sceneError} onChange={(event) => handleFileChange(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError, setSceneOrigin)} onDrop={(event) => handleDrop(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError, setSceneOrigin)} onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo, setSceneOrigin)} />
+          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} originLabel={inheritedFrom(modelOrigin)} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo, setModelOrigin)} onSelectModel={openModelLibrary} />
           {renderCommonSettings()}
         </>
       )
@@ -787,8 +799,8 @@ export default function ImagePage() {
     if (activeSubNav === "color") {
       return (
         <>
-          <UploadSlot label="服装实拍图 *" preview={clothingPreview} info={clothingInfo} error={clothingError} onChange={(event) => handleFileChange(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)} onDrop={(event) => handleDrop(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)} onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)} />
-          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)} onSelectModel={openModelLibrary} />
+          <UploadSlot label="服装实拍图 *" preview={clothingPreview} info={clothingInfo} originLabel={inheritedFrom(clothingOrigin)} error={clothingError} onChange={(event) => handleFileChange(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError, setClothingOrigin)} onDrop={(event) => handleDrop(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError, setClothingOrigin)} onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo, setClothingOrigin)} />
+          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} originLabel={inheritedFrom(modelOrigin)} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo, setModelOrigin)} onSelectModel={openModelLibrary} />
           {renderCommonSettings()}
         </>
       )
@@ -797,7 +809,7 @@ export default function ImagePage() {
     if (activeSubNav === "flat") {
       return (
         <>
-          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)} onSelectModel={openModelLibrary} />
+          <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} originLabel={inheritedFrom(modelOrigin)} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo, setModelOrigin)} onSelectModel={openModelLibrary} />
           {renderClassification(true)}
           {renderCommonSettings()}
         </>
@@ -806,10 +818,10 @@ export default function ImagePage() {
 
     return (
       <>
-        <UploadSlot label="服装实拍图 *" preview={clothingPreview} info={clothingInfo} error={clothingError} onChange={(event) => handleFileChange(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)} onDrop={(event) => handleDrop(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError)} onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo)} />
+        <UploadSlot label="服装实拍图 *" preview={clothingPreview} info={clothingInfo} originLabel={inheritedFrom(clothingOrigin)} error={clothingError} onChange={(event) => handleFileChange(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError, setClothingOrigin)} onDrop={(event) => handleDrop(event, setClothingPreview, setClothingFile, setClothingInfo, setClothingError, setClothingOrigin)} onClear={() => clearUpload(setClothingPreview, setClothingFile, setClothingInfo, setClothingOrigin)} />
         {renderClassification()}
-        <UploadSlot label="场景参考图 *" preview={scenePreview} info={sceneInfo} error={sceneError} onChange={(event) => handleFileChange(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError)} onDrop={(event) => handleDrop(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError)} onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo)} />
-        <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo)} onSelectModel={openModelLibrary} />
+        <UploadSlot label="场景参考图 *" preview={scenePreview} info={sceneInfo} originLabel={inheritedFrom(sceneOrigin)} error={sceneError} onChange={(event) => handleFileChange(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError, setSceneOrigin)} onDrop={(event) => handleDrop(event, setScenePreview, setSceneFile, setSceneInfo, setSceneError, setSceneOrigin)} onClear={() => clearUpload(setScenePreview, setSceneFile, setSceneInfo, setSceneOrigin)} />
+        <UploadSlot label="模特图 *" preview={modelPreview} info={modelInfo} originLabel={inheritedFrom(modelOrigin)} error={modelError} onChange={(event) => handleFileChange(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onDrop={(event) => handleDrop(event, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)} onClear={() => clearUpload(setModelPreview, setModelFile, setModelInfo, setModelOrigin)} onSelectModel={openModelLibrary} />
         {renderCommonSettings()}
       </>
     )
