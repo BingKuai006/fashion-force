@@ -24,6 +24,14 @@ interface ImageInfo {
   type: string
 }
 
+interface OutputState {
+  isGenerating: boolean
+  progress: number
+  results: string[]
+  resultsInfo: (ImageInfo | null)[]
+  error: string | null
+}
+
 interface UploadSlotProps {
   label: string
   hint?: string
@@ -54,6 +62,24 @@ const upscaleModeOptions: Array<{ value: UpscaleMode; label: string; description
   { value: "upscale", label: "高清超分", description: "提升清晰度，不改背景" },
   { value: "white_bg_upscale", label: "白底 + 超分", description: "一键输出上架图" },
 ]
+
+const emptyOutputState = (): OutputState => ({
+  isGenerating: false,
+  progress: 0,
+  results: [],
+  resultsInfo: [],
+  error: null,
+})
+
+const createOutputStateByMode = (): Record<ImageMode, OutputState> => ({
+  clothing: emptyOutputState(),
+  color: emptyOutputState(),
+  flat: emptyOutputState(),
+  upscale: emptyOutputState(),
+  multi: emptyOutputState(),
+  pose: emptyOutputState(),
+  batch: emptyOutputState(),
+})
 
 const modeCopy: Record<ImageMode, { title: string; description: string; action: string; empty: string }> = {
   clothing: {
@@ -308,10 +334,7 @@ export default function ImagePage() {
   const [selectedGender, setSelectedGender] = useState<string | null>(null)
   const [selectedAge, setSelectedAge] = useState<string | null>(null)
   const [selectedClothingType, setSelectedClothingType] = useState<string | null>(null)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [results, setResults] = useState<string[]>([])
-  const [resultsInfo, setResultsInfo] = useState<(ImageInfo | null)[]>([])
+  const [outputsByMode, setOutputsByMode] = useState<Record<ImageMode, OutputState>>(createOutputStateByMode)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [previewZoom, setPreviewZoom] = useState(1)
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 })
@@ -322,7 +345,6 @@ export default function ImagePage() {
     originX: 0,
     originY: 0,
   })
-  const [error, setError] = useState<string | null>(null)
   const [isModelLibraryOpen, setIsModelLibraryOpen] = useState(false)
   const [modelLibrary, setModelLibrary] = useState<ModelCard[]>([])
   const [modelLibraryLoading, setModelLibraryLoading] = useState(false)
@@ -332,13 +354,25 @@ export default function ImagePage() {
   const [searchParams] = useSearchParams()
   const activeSubNav = resolveImageMode(searchParams.get("tab"), location.pathname)
   const previewMode = getPreviewMode(searchParams)
+  const currentOutput = outputsByMode[activeSubNav]
   const previewResults = previewMode === "many" ? mockManyImageResults : previewMode === "results" ? mockImageResults : []
-  const displayResults = previewResults.length ? previewResults : previewMode ? [] : results
-  const displayResultsInfo = previewResults.length ? previewResults.map(() => mockImageInfo) : previewMode ? [] : resultsInfo
-  const displayIsGenerating = previewMode === "loading" || (!previewMode && isGenerating)
-  const displayError = previewMode === "error" ? "预览错误：生成服务返回异常，请调整素材或稍后重试。" : error
+  const displayResults = previewResults.length ? previewResults : previewMode ? [] : currentOutput.results
+  const displayResultsInfo = previewResults.length ? previewResults.map(() => mockImageInfo) : previewMode ? [] : currentOutput.resultsInfo
+  const displayIsGenerating = previewMode === "loading" || (!previewMode && currentOutput.isGenerating)
+  const displayError = previewMode === "error" ? "预览错误：生成服务返回异常，请调整素材或稍后重试。" : currentOutput.error
   const copy = modeCopy[activeSubNav]
   const inheritedFrom = (origin: ImageMode | null) => origin && origin !== activeSubNav ? modeCopy[origin].title : null
+
+  const updateOutput = (mode: ImageMode, patch: Partial<OutputState>) => {
+    setOutputsByMode((previous) => ({
+      ...previous,
+      [mode]: { ...previous[mode], ...patch },
+    }))
+  }
+
+  const setCurrentError = (message: string | null) => {
+    updateOutput(activeSubNav, { error: message })
+  }
 
   const applyImage = async (
     file: File,
@@ -455,34 +489,41 @@ export default function ImagePage() {
   }
 
   const runWithProgress = async (task: () => Promise<{ images?: string[] }>) => {
-    setIsGenerating(true)
-    setProgress(0)
-    setError(null)
-    setResults([])
-    setResultsInfo([])
+    const mode = activeSubNav
+    updateOutput(mode, { isGenerating: true, progress: 0, error: null, results: [], resultsInfo: [] })
 
-    const interval = window.setInterval(() => setProgress((value) => Math.min(value + 2, 90)), 500)
+    const interval = window.setInterval(() => {
+      setOutputsByMode((previous) => ({
+        ...previous,
+        [mode]: {
+          ...previous[mode],
+          progress: Math.min(previous[mode].progress + 2, 90),
+        },
+      }))
+    }, 500)
     try {
       const response = await task()
       window.clearInterval(interval)
-      setProgress(100)
       const images = response.images || []
-      setResults(images)
       const infos = await Promise.all(images.map((url) => validateResultImage(url)))
-      setResultsInfo(infos.map((item) => item.info || null))
-      if (!images.length) setError("未获取到生成结果")
+      updateOutput(mode, {
+        progress: 100,
+        results: images,
+        resultsInfo: infos.map((item) => item.info || null),
+        error: images.length ? null : "未获取到生成结果",
+      })
     } catch (err: unknown) {
       window.clearInterval(interval)
-      setError(getErrorMessage(err, "生成失败"))
+      updateOutput(mode, { error: getErrorMessage(err, "生成失败") })
     } finally {
-      setIsGenerating(false)
+      updateOutput(mode, { isGenerating: false })
     }
   }
 
   const handleGenerate = () => {
     if (activeSubNav === "upscale") {
       if (!upscaleFile) {
-        setError("请上传需要超分的图片")
+        setCurrentError("请上传需要超分的图片")
         return
       }
       void runWithProgress(() => apiUpscaleImage({
@@ -498,7 +539,7 @@ export default function ImagePage() {
 
     if (activeSubNav === "color") {
       if (!clothingFile || !modelFile) {
-        setError("请上传服装图和模特图")
+        setCurrentError("请上传服装图和模特图")
         return
       }
       void runWithProgress(() => changeColor({ clothingImage: clothingFile, modelImage: modelFile, prompt, resolution, aspectRatio, count, model }))
@@ -507,7 +548,7 @@ export default function ImagePage() {
 
     if (activeSubNav === "flat") {
       if (!modelFile) {
-        setError("请上传模特图")
+        setCurrentError("请上传模特图")
         return
       }
       void runWithProgress(() => clothingToFlat({ modelImage: modelFile, prompt, resolution, aspectRatio, count, model, clothingType: selectedClothingType || undefined, gender: selectedGender || undefined }))
@@ -516,7 +557,7 @@ export default function ImagePage() {
 
     if (activeSubNav === "pose") {
       if (!modelFile) {
-        setError("请上传模特图")
+        setCurrentError("请上传模特图")
         return
       }
       void runWithProgress(() => changePose({ modelImage: modelFile, prompt, resolution, aspectRatio, count, model }))
@@ -526,7 +567,7 @@ export default function ImagePage() {
     if (activeSubNav === "multi") {
       const clothingImages = [clothingFile, secondClothingFile].filter((file): file is File => Boolean(file))
       if (clothingImages.length < 2 || !sceneFile || !modelFile) {
-        setError("请上传至少 2 张服装图、场景图和模特图")
+        setCurrentError("请上传至少 2 张服装图、场景图和模特图")
         return
       }
       if (!selectedGender || !selectedAge) {
@@ -554,7 +595,7 @@ export default function ImagePage() {
     }
 
     if (!clothingFile || !sceneFile || !modelFile) {
-      setError("请上传服装图、场景图和模特图")
+      setCurrentError("请上传服装图、场景图和模特图")
       return
     }
     if (!selectedGender || !selectedAge || !selectedClothingType) {
@@ -604,7 +645,7 @@ export default function ImagePage() {
       await applyImage(file, setModelPreview, setModelFile, setModelInfo, setModelError, setModelOrigin)
       setIsModelLibraryOpen(false)
     } catch (err: unknown) {
-      setError(getErrorMessage(err, "选择模特失败"))
+      setCurrentError(getErrorMessage(err, "选择模特失败"))
     }
   }
 
@@ -885,12 +926,12 @@ export default function ImagePage() {
                 <AlertDescription className="text-sm">{displayError}</AlertDescription>
               </Alert>
             )}
-            {displayIsGenerating && <Progress value={previewMode === "loading" ? 62 : progress} className="mb-3 h-1.5 rounded-full bg-white/10" />}
-            <Button className="h-12 w-full rounded-md text-base font-medium" disabled={isGenerating || activeSubNav === "batch"} onClick={handleGenerate}>
-              {isGenerating ? (
+            {displayIsGenerating && <Progress value={previewMode === "loading" ? 62 : currentOutput.progress} className="mb-3 h-1.5 rounded-full bg-white/10" />}
+            <Button className="h-12 w-full rounded-md text-base font-medium" disabled={currentOutput.isGenerating || activeSubNav === "batch"} onClick={handleGenerate}>
+              {currentOutput.isGenerating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  处理中... {Math.round(progress)}%
+                  处理中... {Math.round(currentOutput.progress)}%
                 </>
               ) : (
                 <>
@@ -988,7 +1029,7 @@ export default function ImagePage() {
           <div className="flex h-full max-w-[1120px] flex-col">
             <header className="mb-6 flex flex-shrink-0 items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-semibold text-white">输出对比板</h2>
+                <h2 className="text-xl font-semibold text-white">输出对比板 · {copy.title}</h2>
                 <p className="mt-1 text-sm text-white/50">生成结果会在这里集中预览、放大和下载。</p>
               </div>
               <div className="hidden items-center gap-2 sm:flex">
@@ -1020,7 +1061,7 @@ export default function ImagePage() {
                   <div>
                     <Loader2 className="mx-auto mb-4 h-9 w-9 animate-spin text-[var(--color-accent)]" />
                     <p className="text-base font-medium text-white">正在生成图片...</p>
-                    <p className="mt-2 text-sm text-white/46">{Math.round(previewMode === "loading" ? 62 : progress)}%</p>
+                    <p className="mt-2 text-sm text-white/46">{Math.round(previewMode === "loading" ? 62 : currentOutput.progress)}%</p>
                   </div>
                 </div>
               )}
