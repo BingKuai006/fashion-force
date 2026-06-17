@@ -269,3 +269,19 @@ git pull --ff-only origin main
 ```
 
 如果服务器上有本地改动或分支不一致，脚本会停止。请先处理本地改动，再重新执行更新脚本。
+
+## 10. 宝塔不可用时的替代方案
+
+如果宝塔面板异常或不想使用宝塔，可以直接用系统 Nginx 一键配置：
+
+```bash
+sudo bash deploy/setup-system-nginx.sh
+```
+
+脚本会自动：
+- 检测服务器公网 IP
+- 创建 `/etc/nginx/conf.d/fashion-force.conf`
+- 配置前端静态目录和后端 `/api/` 反向代理
+- 测试并重载 Nginx 配置
+
+配置完成后直接访问服务器公网 IP 即可。
