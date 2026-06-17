@@ -201,15 +201,21 @@ export async function animateImage(params: AnimateImageParams): Promise<VideoRes
 
     // Step 2: 提交任务
     console.log('[VideoService] Step 2: Submitting animate task...');
+
+    // 构建 input 对象，仅在有值时包含 prompt 和 negative_prompt
+    const input: Record<string, any> = { media };
+    if (params.prompt && params.prompt.trim()) {
+      input.prompt = params.prompt.trim();
+    }
+    if (params.negativePrompt && params.negativePrompt.trim()) {
+      input.negative_prompt = params.negativePrompt.trim();
+    }
+
     const submitResponse = await axios.post(
       `${BASE_URL}/api/v1/services/aigc/video-generation/video-synthesis`,
       {
         model: 'wan2.7-i2v-2026-04-25',
-        input: {
-          prompt: params.prompt || '',
-          negative_prompt: params.negativePrompt || '',
-          media
-        },
+        input,
         parameters: {
           resolution: params.resolution || '1080P',
           duration: params.duration || 5,

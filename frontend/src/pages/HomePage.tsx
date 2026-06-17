@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, Check, ImageIcon, Layers, Plus, Sparkles, Video 
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 
-const heroImage = "/images/fashion-force-home-hero.png"
+const heroImage = "/images/fashion-force-home-hero2.jpg"
 
 const launchItems = [
   { icon: ImageIcon, title: "图片生产台", desc: "商品图、模特图、场景图一站生成", meta: "商品图生图", to: "/image" },
@@ -19,8 +19,8 @@ const quickStats = [
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#111111] text-white">
-      <section className="relative min-h-screen overflow-hidden">
-        <img src={heroImage} alt="Fashion Force 时尚电商内容生产主页" className="absolute inset-0 h-full w-full object-cover object-top" />
+      <section className="relative overflow-hidden" style={{ minHeight: '120vh' }}>
+        <img src={heroImage} alt="Fashion Force 时尚电商内容生产主页" className="absolute inset-0 h-full w-full object-contain object-top" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,8,8,0.58)_0%,rgba(8,8,8,0.34)_26%,rgba(8,8,8,0.06)_54%,rgba(8,8,8,0)_78%)]" />
         <div className="absolute inset-x-0 top-0 h-28 bg-[linear-gradient(180deg,rgba(8,8,8,0.34)_0%,rgba(8,8,8,0)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-56 bg-[linear-gradient(180deg,rgba(17,17,17,0)_0%,rgba(17,17,17,0.24)_48%,rgba(17,17,17,0.72)_100%)]" />
