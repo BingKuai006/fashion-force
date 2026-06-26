@@ -28,7 +28,7 @@ Fashion Force 当前是一个深色风格的 AI 时尚电商内容生产工作�
 登录页使用现有首页风格：
 
 - 背景色保持深色，不改成白色站点。
-- 背景图使用 `frontend/public/images/fashion-force-home-hero2.jpg`，并通过亮度、遮罩和定位保证图片可见，不能退化成纯黑背景。
+- 背景图源码使用 `frontend/public/images/fashion-force-home-hero2.jpg`，页面运行时引用路径使用 `/images/fashion-force-home-hero2.jpg`。实现时需要通过亮度、遮罩和定位保证图片可见，不能退化成纯黑背景。
 - 顶部导航保留 FASHION FORCE 品牌。
 - 登录页导航右侧不显示 `AI Fashion Content Studio` 和“登录”按钮。
 - 页面左侧显示广告语：
@@ -60,7 +60,7 @@ Fashion Force 当前是一个深色风格的 AI 时尚电商内容生产工作�
   - 手机号输入框
   - 短信验证码输入框
   - 获取验证码按钮
-  - `7 天内自动登录` 勾选项
+  - `记住登录状态` 勾选项
   - `遇到问题？` 链接
   - `登录工作台` 主按钮
 - 快捷登录：
@@ -116,7 +116,7 @@ fashion-force-auth
 - 存在有效登录态则视为已登录。
 - 退出登录时删除该 key。
 
-第一期不做登录过期判断，即使勾选项文案是 `7 天内自动登录`，也只作为 UI 状态和存储字段保留。
+第一期不做登录过期判断。勾选项文案使用 `记住登录状态`，只作为 UI 状态和存储字段保留，不承诺固定天数。
 
 ## 导航栏状态
 
@@ -150,6 +150,8 @@ fashion-force-auth
   - 登录页布局、表单、切换、错误提示、倒计时。
 - `frontend/src/services/auth.ts`
   - mock 发送验证码、mock 登录、读取登录态、退出登录。
+- `frontend/src/store/authStore.ts`
+  - 使用项目已有 `zustand` 管理 auth 状态，统一提供登录态读取、写入、退出和导航刷新能力。
 
 修改：
 
@@ -157,10 +159,9 @@ fashion-force-auth
   - 新增 `/login` 路由。
   - 调整导航右侧登录态显示。
 
-可选新增：
+说明：
 
-- `frontend/src/store/authStore.ts`
-  - 如果实现时希望多个组件共享登录态，可使用项目已有 `zustand` 管理 auth 状态。
+- `authStore` 是必需模块。`LoginPage` 写入登录态后，`Navigation` 需要立即响应并重新渲染；单独写入 `localStorage` 不能稳定触发 React 组件更新。
 
 ## 错误与状态
 
@@ -191,6 +192,7 @@ fashion-force-auth
 - 左侧广告语和说明文案正确。
 - 页面不显示积分。
 - 登录页导航右侧为空。
+- 登录页背景图运行时通过 `/images/fashion-force-home-hero2.jpg` 正常加载。
 - 手机号为空时不能获取验证码。
 - 手机号格式错误时不能获取验证码。
 - 有效手机号点击获取验证码后开始倒计时。
