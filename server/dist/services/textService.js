@@ -15,6 +15,18 @@ function getFilePath(file) {
     console.log('[TextService] Created temp file:', tmpFile);
     return tmpFile;
 }
+// 清理临时文件
+function cleanupTempFile(filePath) {
+    if (filePath.startsWith(os.tmpdir()) && fs.existsSync(filePath)) {
+        try {
+            fs.unlinkSync(filePath);
+            console.log('[TextService] Cleaned up temp file:', filePath);
+        }
+        catch (err) {
+            console.warn('[TextService] Failed to cleanup temp file:', filePath, err);
+        }
+    }
+}
 const client = new OpenAI({
     baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: config.dashscopeApiKey,
@@ -37,6 +49,8 @@ export async function generateSellingPoints(params) {
         console.log('[TextService] Step 1: Uploading image to OSS...');
         const imagePath = getFilePath(params.productImage);
         const ossResult = await ossService.uploadFileAndGetUrl(imagePath, TEXT_MODEL);
+        // 上传完成立即清理临时文件
+        cleanupTempFile(imagePath);
         console.log('[TextService] Image uploaded, ossUrl:', ossResult.ossUrl);
         // 步骤2: 调用视觉语言模型生成卖点文案
         console.log('[TextService] Step 2: Calling qwen3-vl-plus model...');

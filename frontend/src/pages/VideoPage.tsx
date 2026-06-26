@@ -87,7 +87,49 @@ const createOutputStateByMode = (): Record<VideoMode, OutputState> => ({
   batch: createOutputState(),
 })
 
-function validateImage(file: File): Promise<{ valid: boolean; error?: string; meta?: ImageMeta }> {
+function resizeImage(file: File, maxSize: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(img.src)
+      let { width, height } = img
+
+      // 计算缩放比例，确保最大边长不超过 maxSize
+      if (width > maxSize || height > maxSize) {
+        const ratio = Math.min(maxSize / width, maxSize / height)
+        width = Math.round(width * ratio)
+        height = Math.round(height * ratio)
+      }
+
+      const canvas = document.createElement("canvas")
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext("2d")
+      if (!ctx) {
+        reject(new Error("无法创建 canvas 上下文"))
+        return
+      }
+      ctx.drawImage(img, 0, 0, width, height)
+
+      // 转换为 Blob（保持原格式）
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(blob)
+          } else {
+            reject(new Error("图片压缩失败"))
+          }
+        },
+        file.type,
+        0.95
+      )
+    }
+    img.onerror = () => reject(new Error("无法读取图片文件"))
+    img.src = URL.createObjectURL(file)
+  })
+}
+
+async function validateImage(file: File): Promise<{ valid: boolean; error?: string; meta?: ImageMeta; processedFile?: File }> {
   return new Promise((resolve) => {
     if (!["image/jpeg", "image/png", "image/bmp", "image/webp"].includes(file.type)) {
       resolve({ valid: false, error: "仅支持 JPG、PNG、BMP、WEBP 格式" })
@@ -100,12 +142,29 @@ function validateImage(file: File): Promise<{ valid: boolean; error?: string; me
     }
 
     const img = new Image()
-    img.onload = () => {
+    img.onload = async () => {
       URL.revokeObjectURL(img.src)
-      if (img.width < 200 || img.height < 200 || img.width > 8000 || img.height > 8000) {
-        resolve({ valid: false, error: "图片分辨率需在 200x200 到 8000x8000 之间" })
+      if (img.width < 200 || img.height < 200) {
+        resolve({ valid: false, error: "图片最小边长需大于 200 像素" })
         return
       }
+
+      // 如果最大边长超过 2048，自动压缩
+      const maxSize = 2048
+      if (img.width > maxSize || img.height > maxSize) {
+        try {
+          const resizedBlob = await resizeImage(file, maxSize)
+          const processedFile = new File([resizedBlob], file.name, { type: file.type })
+          const newWidth = img.width > img.height ? maxSize : Math.round((img.width / img.height) * maxSize)
+          const newHeight = img.height > img.width ? maxSize : Math.round((img.height / img.width) * maxSize)
+          resolve({ valid: true, meta: { width: newWidth, height: newHeight }, processedFile })
+          return
+        } catch {
+          resolve({ valid: false, error: "图片自动压缩失败，请手动调整尺寸后重试" })
+          return
+        }
+      }
+
       resolve({ valid: true, meta: { width: img.width, height: img.height } })
     }
     img.onerror = () => resolve({ valid: false, error: "无法读取图片文件" })
@@ -131,6 +190,16 @@ function validateVideo(file: File): Promise<{ valid: boolean; error?: string; me
       URL.revokeObjectURL(video.src)
       if (video.duration < 2 || video.duration > 30) {
         resolve({ valid: false, error: "视频时长需在 2 到 30 秒之间" })
+        return
+      }
+      const maxSize = 2048
+      const minSize = 200
+      if (video.videoWidth < minSize || video.videoHeight < minSize) {
+        resolve({ valid: false, error: "视频最小边长需大于 200 像素" })
+        return
+      }
+      if (video.videoWidth > maxSize || video.videoHeight > maxSize) {
+        resolve({ valid: false, error: `视频最大边长不能超过 ${maxSize} 像素（当前：${video.videoWidth}x${video.videoHeight}）` })
         return
       }
       resolve({ valid: true, meta: { width: video.videoWidth, height: video.videoHeight, duration: video.duration } })
@@ -243,7 +312,7 @@ export default function VideoPage() {
   const [negativePrompt, setNegativePrompt] = useState("")
   const [resolution, setResolution] = useState("1080P")
   const [duration, setDuration] = useState(5)
-  const [promptExtend, setPromptExtend] = useState(true)
+  const [promptExtend, setPromptExtend] = useState(false)
   const [watermark, setWatermark] = useState(false)
   const [outputsByMode, setOutputsByMode] = useState<Record<VideoMode, OutputState>>(createOutputStateByMode)
   const currentOutput = outputsByMode[activeSubNav]
@@ -276,8 +345,10 @@ export default function VideoPage() {
       return
     }
     setCurrentError(null)
-    setPreview(URL.createObjectURL(file))
-    setFile(file)
+    // 如果有处理后的文件，使用处理后的文件（例如自动压缩）
+    const fileToUse = validation.processedFile || file
+    setPreview(URL.createObjectURL(fileToUse))
+    setFile(fileToUse)
     setMeta(validation.meta)
   }
 
@@ -429,7 +500,7 @@ export default function VideoPage() {
         <Label className="text-sm font-medium text-white/82">提示词</Label>
         <textarea
           className="mt-2 flex min-h-[96px] w-full resize-none rounded-md border border-white/12 bg-black/18 px-4 py-3 text-sm text-white shadow-sm placeholder:text-white/28 focus-visible:border-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-accent)]"
-          placeholder={withAnimateOptions ? "描述希望的视频画面、镜头运动或人物动作" : "补充描述动作强度、镜头方向或画面风格"}
+          placeholder={withAnimateOptions ? "描述希望的视频画面，如：镜头缓慢推进，光影柔和变化。注意：避免使用人物姓名、敏感词汇。" : "补充描述动作强度、镜头方向或画面风格。建议简洁，避免敏感词汇。"}
           value={prompt}
           onChange={(event) => setPrompt(event.target.value)}
           maxLength={5000}

@@ -78,7 +78,7 @@ async function pollUpscaleTask(taskId) {
     }
 }
 export async function upscaleImage(params) {
-    const mode = params.mode || 'white_bg';
+    const mode = params.mode || 'white_bg_upscale';
     console.log('=========================================');
     console.log(`📸 开始图像处理，模式: ${mode}`);
     console.log(`📍 放大倍数: ${params.upscaleFactor || 2}x`);
@@ -99,7 +99,7 @@ export async function upscaleImage(params) {
         console.log(`✅ 超分完成，共 ${result.images.length} 张图片`);
         return { images: result.images };
     }
-    // 模式一：图像白底（先背景处理，再超分）
+    // 模式一：图像白底
     const bgModel = params.bgModel || 'qwen-image-edit-plus';
     console.log(`[模式一] 背景处理，模型: ${bgModel}...`);
     // qwen 系列模型用参考图生成接口
@@ -119,15 +119,19 @@ export async function upscaleImage(params) {
     }
     const bgImageUrl = bgResult[0];
     console.log(`[模式一 Step 1] 背景处理完成，URL: ${bgImageUrl}`);
-    // 第二步：超分
-    console.log('[模式一 Step 2] 开始超分...');
+    if (mode === 'white_bg') {
+        console.log('✅ 白底处理完成');
+        return { images: [bgImageUrl] };
+    }
+    // 模式三：白底 + 超分
+    console.log('[模式三 Step 2] 开始超分...');
     const upscaleTaskResponse = await imageProvider.upscaleImage({
-        model: 'wanx2.1-imageedit',
+        model: params.upscaleModel || 'wanx2.1-imageedit',
         baseImage: bgImageUrl,
         upscaleFactor: params.upscaleFactor || 2,
         n: params.n || 1
     });
-    console.log(`[模式一 Step 2] 超分任务已创建，taskId: ${upscaleTaskResponse.taskId}`);
+    console.log(`[模式三 Step 2] 超分任务已创建，taskId: ${upscaleTaskResponse.taskId}`);
     const result = await pollUpscaleTask(upscaleTaskResponse.taskId);
     console.log(`✅ 超分完成，共 ${result.images.length} 张图片`);
     return { images: result.images, intermediateImages: [bgImageUrl] };

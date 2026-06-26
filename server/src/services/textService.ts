@@ -17,6 +17,18 @@ function getFilePath(file: Express.Multer.File): string {
   return tmpFile;
 }
 
+// 清理临时文件
+function cleanupTempFile(filePath: string): void {
+  if (filePath.startsWith(os.tmpdir()) && fs.existsSync(filePath)) {
+    try {
+      fs.unlinkSync(filePath);
+      console.log('[TextService] Cleaned up temp file:', filePath);
+    } catch (err) {
+      console.warn('[TextService] Failed to cleanup temp file:', filePath, err);
+    }
+  }
+}
+
 interface SellingPointsParams {
   productImage: Express.Multer.File;  // 服装图片
   productInfo: string;               // 产品信息
@@ -54,6 +66,9 @@ export async function generateSellingPoints(params: SellingPointsParams): Promis
 
     const imagePath = getFilePath(params.productImage);
     const ossResult = await ossService.uploadFileAndGetUrl(imagePath, TEXT_MODEL);
+
+    // 上传完成立即清理临时文件
+    cleanupTempFile(imagePath);
 
     console.log('[TextService] Image uploaded, ossUrl:', ossResult.ossUrl);
 

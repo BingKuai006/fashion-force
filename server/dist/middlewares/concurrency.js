@@ -1,4 +1,10 @@
 // 并发控制：服务全局最多5个请求，单用户单功能最多1个pending请求
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadsDir = path.join(__dirname, '..', 'uploads');
 // 服务全局请求池
 const globalRequests = [];
 const MAX_GLOBAL_REQUESTS = 5;
@@ -65,7 +71,7 @@ export function releaseSlot(req, functionName) {
     // 从用户功能池移除
     userFunctionRequests.delete(userFunctionKey);
 }
-// 定时清理过期请求（每分钟）
+// 定时清理过期请求和上传文件（每分钟）
 setInterval(() => {
     const now = Date.now();
     const timeout = 10 * 60 * 1000; // 10分钟
@@ -80,6 +86,33 @@ setInterval(() => {
         if (now - info.timestamp > timeout) {
             userFunctionRequests.delete(key);
         }
+    }
+    // 清理 uploads 目录中超过 1 小时的文件（防止磁盘占满）
+    try {
+        if (fs.existsSync(uploadsDir)) {
+            const files = fs.readdirSync(uploadsDir);
+            const fileAgeLimit = 60 * 60 * 1000; // 1小时
+            let cleanedCount = 0;
+            for (const file of files) {
+                const filePath = path.join(uploadsDir, file);
+                try {
+                    const stat = fs.statSync(filePath);
+                    if (now - stat.mtime.getTime() > fileAgeLimit) {
+                        fs.unlinkSync(filePath);
+                        cleanedCount++;
+                    }
+                }
+                catch (err) {
+                    // 忽略单个文件清理错误
+                }
+            }
+            if (cleanedCount > 0) {
+                console.log(`[Concurrency] Cleaned up ${cleanedCount} old upload files`);
+            }
+        }
+    }
+    catch (err) {
+        console.warn('[Concurrency] Failed to cleanup uploads directory:', err);
     }
 }, 60000);
 export const concurrency = {

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fashion Force 登录页预览 V2</title>
+  <style>
+    :root {
+      --ink: #111827;
+      --bg: #111111;
+      --panel: rgba(18, 20, 24, 0.72);
+      --line: rgba(255, 255, 255, 0.12);
+      --muted: rgba(255, 255, 255, 0.58);
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: white;
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    .page {
+      position: relative;
+      min-height: 100vh;
+      overflow: hidden;
+      background: #111111;
+    }
+
+    .hero-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      opacity: 0.76;
+    }
+
+    .shade {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(8,8,8,0.86) 0%, rgba(8,8,8,0.62) 42%, rgba(8,8,8,0.36) 100%),
+        linear-gradient(180deg, rgba(8,8,8,0.18) 0%, rgba(17,17,17,0.72) 100%);
+    }
+
+    .nav {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      padding: 0 48px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      background: rgba(0,0,0,0.22);
+      backdrop-filter: blur(20px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border-radius: 8px;
+      background: white;
+      color: var(--ink);
+      font-weight: 900;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: rgba(255,255,255,0.66);
+      font-size: 14px;
+    }
+
+    .nav-pill {
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.08);
+      color: white;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 430px;
+      gap: 56px;
+      min-height: calc(100vh - 64px);
+      padding: 64px 64px 44px;
+      align-items: center;
+    }
+
+    .story {
+      max-width: 680px;
+      align-self: end;
+      padding-bottom: 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 16px;
+      color: rgba(255,255,255,0.66);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 620px;
+      font-size: 56px;
+      line-height: 1.05;
+      font-weight: 700;
+    }
+
+    .story p {
+      margin: 22px 0 0;
+      max-width: 520px;
+      color: rgba(255,255,255,0.76);
+      font-size: 17px;
+      line-height: 1.75;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 28px;
+    }
+
+    .status {
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 9px 12px;
+      background: rgba(0,0,0,0.2);
+      color: rgba(255,255,255,0.78);
+      font-size: 13px;
+      backdrop-filter: blur(14px);
+    }
+
+    .status b { color: white; }
+    .status .ok { color: #34d399; }
+
+    .panel {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 28px 72px rgba(0,0,0,0.38);
+      backdrop-filter: blur(26px);
+    }
+
+    .panel-header {
+      padding: 30px 28px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .panel-header p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .method-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      margin-top: 20px;
+      padding: 4px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .method-tabs button {
+      height: 36px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: rgba(255,255,255,0.62);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .method-tabs .active {
+      background: white;
+      color: var(--ink);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+    }
+
+    .form {
+      padding: 24px 28px 28px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      color: rgba(255,255,255,0.76);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 6px;
+      background: rgba(0,0,0,0.22);
+      overflow: hidden;
+    }
+
+    .input-wrap span {
+      width: 42px;
+      text-align: center;
+      color: rgba(255,255,255,0.42);
+    }
+
+    .input-wrap input {
+      min-width: 0;
+      flex: 1;
+      height: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: white;
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .input-wrap input::placeholder {
+      color: rgba(255,255,255,0.32);
+    }
+
+    .code-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 112px;
+      gap: 10px;
+    }
+
+    .code-button {
+      height: 44px;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.08);
+      color: white;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 4px 0 18px;
+      color: rgba(255,255,255,0.58);
+      font-size: 13px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .box {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+    }
+
+    .link {
+      color: white;
+      text-decoration: none;
+    }
+
+    .primary {
+      width: 100%;
+      height: 46px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: white;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 16px 36px rgba(124,58,237,0.28);
+    }
+
+    .primary:hover { background: var(--accent-hover); }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      color: rgba(255,255,255,0.36);
+      font-size: 12px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: rgba(255,255,255,0.1);
+    }
+
+    .socials {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .socials button {
+      height: 40px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.76);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .signup {
+      margin: 22px 0 0;
+      text-align: center;
+      color: rgba(255,255,255,0.52);
+      font-size: 13px;
+    }
+
+    .signup a {
+      color: white;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .note {
+      margin-top: 14px;
+      border-radius: 6px;
+      padding: 11px 12px;
+      background: rgba(52,211,153,0.1);
+      color: rgba(209,250,229,0.82);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 900px) {
+      .nav { padding: 0 20px; }
+      .nav-actions span:first-child { display: none; }
+      .shell {
+        display: block;
+        padding: 36px 20px;
+      }
+      .story {
+        max-width: none;
+        padding-bottom: 30px;
+      }
+      h1 { font-size: 38px; }
+      .story p { font-size: 15px; }
+      .panel { max-width: 440px; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <img class="hero-image" src="/files/fashion-force-home-hero2.jpg" alt="Fashion Force 时尚电商内容生产背景" />
+    <div class="shade"></div>
+
+    <nav class="nav">
+      <div class="brand">
+        <div class="mark">F</div>
+        <div>FASHION<br />FORCE</div>
+      </div>
+      <div class="nav-actions">
+        <span>AI Fashion Content Studio</span>
+        <span class="nav-pill">登录</span>
+      </div>
+    </nav>
+
+    <section class="shell">
+      <div class="story">
+        <p class="eyebrow">Workspace Access</p>
+        <h1>进入你的 AI 时尚内容生产工作台</h1>
+        <p>用手机号验证码快速进入工作台，减少新用户登录阻力，同时保留账号密码作为备用入口。</p>
+        <div class="status-row">
+          <div class="status"><b>12,450</b> 积分可用</div>
+          <div class="status"><span class="ok">●</span> 生产服务正常</div>
+          <div class="status">图片 / 视频 / 文案 一站式入口</div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="panel-header">
+          <h2>欢迎回来</h2>
+          <p>输入手机号获取验证码，登录后进入内容生产工作台。</p>
+          <div class="method-tabs">
+            <button class="active">验证码登录</button>
+            <button>密码登录</button>
+          </div>
+        </div>
+
+        <form class="form">
+          <div class="field">
+            <label>手机号</label>
+            <div class="input-wrap">
+              <span>☎</span>
+              <input placeholder="请输入手机号" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>短信验证码</label>
+            <div class="code-row">
+              <div class="input-wrap">
+                <span>#</span>
+                <input placeholder="6 位验证码" />
+              </div>
+              <button class="code-button" type="button">获取验证码</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="check"><span class="box"></span>7 天内自动登录</label>
+            <a class="link" href="#">遇到问题？</a>
+          </div>
+
+          <button class="primary" type="button">登录工作台</button>
+
+          <div class="divider">或使用快捷登录</div>
+
+          <div class="socials">
+            <button type="button">微信登录</button>
+            <button type="button">企业微信</button>
+          </div>
+
+          <p class="signup">还没有账号？<a href="#">创建团队空间</a></p>
+          <div class="note">验证码登录需要后端新增发送验证码、校验验证码、限制频率与过期时间等接口。</div>
+        </form>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>
