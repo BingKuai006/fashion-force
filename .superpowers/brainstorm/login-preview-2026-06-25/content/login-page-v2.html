@@ -30,7 +30,7 @@
       position: relative;
       min-height: 100vh;
       overflow: hidden;
-      background: #111111;
+      background: #111111 url("/files/fashion-force-home-hero2.jpg") center top / cover no-repeat;
     }
 
     .hero-image {
@@ -40,15 +40,17 @@
       height: 100%;
       object-fit: cover;
       object-position: center top;
-      opacity: 0.76;
+      opacity: 1;
+      display: block;
+      filter: brightness(1.14) contrast(0.96);
     }
 
     .shade {
       position: absolute;
       inset: 0;
       background:
-        linear-gradient(90deg, rgba(8,8,8,0.86) 0%, rgba(8,8,8,0.62) 42%, rgba(8,8,8,0.36) 100%),
-        linear-gradient(180deg, rgba(8,8,8,0.18) 0%, rgba(17,17,17,0.72) 100%);
+        linear-gradient(90deg, rgba(8,8,8,0.52) 0%, rgba(8,8,8,0.3) 42%, rgba(8,8,8,0.14) 100%),
+        linear-gradient(180deg, rgba(8,8,8,0.04) 0%, rgba(17,17,17,0.34) 100%);
     }
 
     .nav {
@@ -407,19 +409,15 @@
         <div class="mark">F</div>
         <div>FASHION<br />FORCE</div>
       </div>
-      <div class="nav-actions">
-        <span>AI Fashion Content Studio</span>
-        <span class="nav-pill">登录</span>
-      </div>
+      <div class="nav-actions"></div>
     </nav>
 
     <section class="shell">
       <div class="story">
         <p class="eyebrow">Workspace Access</p>
-        <h1>进入你的 AI 时尚内容生产工作台</h1>
-        <p>用手机号验证码快速进入工作台，减少新用户登录阻力，同时保留账号密码作为备用入口。</p>
+        <h1>让每一件商品<br />都拥有高转化视觉</h1>
+        <p>从商品图、模特图到短视频与上架文案，Fashion Force 帮助电商团队更快完成内容生产。</p>
         <div class="status-row">
-          <div class="status"><b>12,450</b> 积分可用</div>
           <div class="status"><span class="ok">●</span> 生产服务正常</div>
           <div class="status">图片 / 视频 / 文案 一站式入口</div>
         </div>
@@ -469,7 +467,7 @@
             <button type="button">企业微信</button>
           </div>
 
-          <p class="signup">还没有账号？<a href="#">创建团队空间</a></p>
+          <p class="signup">还没有账号？<a href="#">创建账号</a></p>
           <div class="note">验证码登录需要后端新增发送验证码、校验验证码、限制频率与过期时间等接口。</div>
         </form>
       </aside>

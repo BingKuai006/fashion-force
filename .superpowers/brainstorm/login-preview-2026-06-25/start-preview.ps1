@@ -1,0 +1,5 @@
+$env:BRAINSTORM_DIR = 'D:\AI-project\FASHION_FORCE\.superpowers\brainstorm\login-preview-2026-06-25'
+$env:BRAINSTORM_PORT = '52341'
+$env:BRAINSTORM_HOST = '127.0.0.1'
+$env:BRAINSTORM_URL_HOST = 'localhost'
+node 'C:\Users\china\.codex\plugins\cache\openai-curated-remote\superpowers\5.1.4\skills\brainstorming\scripts\server.cjs'
